@@ -1,70 +1,29 @@
-<div align="center">
-<img width="1200" alt="App Screenshot" src="./public/screenshot.png" />
-</div>
-
 # Sanctus Liturgy Builder
 
-> **Live Application:** [https://liturgy.saintignatius.us](https://liturgy.saintignatius.us)
+Sanctus is a React/Vite worship-aid editor with a server-side Express API. Calendar facts, the observed US celebration, liturgical cycle, propers, GABC text, and PDF text extraction are deterministic and cached locally. Gemini is used only when a chant translation is not already stored, and for classifying an ambiguous edit/PDF block; it never supplies the day or silently rewrites imported text.
 
-A web-based tool designed to help church musicians and directors quickly auto-generate, edit, and layout Roman Catholic Liturgical propers and documents using the power of Google's Gemini AI.
+## Data
 
-## 🌟 Key Features
+- The US calendar is `romcal` 3.0.0-dev.140 with `@romcal/calendar.united-states`, including observed celebrations, alternatives, Latin names, and cycles.
+- Proper assignments come from the vendored Sanctus table derived from jgabc's `propriumNoviOrdinis`; score text comes from the vendored GregoBase GABC records. GABC is transformed to plain sung text and its `commentary` citation is retained.
+- US readings are fetched from the USCCB page with a named User-Agent and cached per date. The parser is covered by offline HTML fixtures in tests.
+- `data/translations.json` is the correction store. An editor correction via `PUT /api/translations/:id` wins before any new translation. New AI results are marked `unreviewed`.
 
-1. **AI Auto-Population**
-   - Automatically fetch the liturgical propers (Introit, Gradual, Alleluia, Offertory, Communion) for any Roman Catholic feast day or Sunday.
-   - Built-in liturgical calendar lookup. Also search for "Christmas" or "3rd Sunday of Advent" and Gemini will resolve the correct text and date.
-   
-2. **PDF Parsing & Enrichment**
-   - Import existing liturgy PDFs. The tool will parse the text and use AI to automatically clean it up and slot the hymns, motets, and propers into their correct categories with translations if needed.
+The jgabc data is used under the terms of that project. GregoBase scores remain subject to their source/licensing terms. Douay-Rheims text, where added to the translation corpus, is public-domain text; attribution is retained with the vendored data. Verify local licensing requirements before redistribution.
 
-3. **Live Print-Preview & Editor**
-   - A real-time split-screen editor. Modify the text, switch Mass Settings, change fonts, and adjust layout spacing.
-   - The Print Preview panel accurately displays what the final printed PDF will look like.
-   - Click "Print" to automatically format the document into a clean, 2-column layout perfect for choirs and congregants.
+## API
 
-4. **Private API Key Support**
-   - A built-in proxy architecture allows the server to securely communicate with the Gemini API. Users can also provide their own API key in the UI settings to bypass the server's rate limits.
+`GET /api/day?date=YYYY-MM-DD`, `GET /api/feasts?q=...`, `GET /api/propers?date=...`, `POST /api/import-pdf`, `POST /api/translate`, `PUT /api/translations/:id`, and `POST /api/edit` are the supported endpoints. The old open `/api/gemini` proxy no longer exists. AI endpoints use only the server's `gemini-3.5-flash` key and share a 60 requests/hour address limit.
 
----
+PDF import uses `/usr/bin/pdftotext -layout`. Known headings create items; every non-empty line is retained, with unknown lines shown as `Unplaced from PDF`. Page numbers do not blank text.
 
-## 🛠️ Tech Stack
+## Development
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS v4, Lucide React Icons
-- **Backend:** Node.js, Express (used as a secure proxy for API keys and CORS)
-- **AI Integration:** `@google/genai` (Gemini SDK)
-- **Deployment:** PM2, Cloudflare
+```sh
+npm install
+npm run build
+node --test
+node server.js
+```
 
----
-
-## 🚀 Run Locally
-
-**Prerequisites:** Node.js (v18+)
-
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-2. **Configure API Keys:**
-   Copy the example environment file and add your Gemini API key:
-   ```bash
-   cp .env.example .env.local
-   ```
-   Open `.env.local` and set your key:
-   ```env
-   GEMINI_API_KEY=your_key_here
-   ```
-
-3. **Build the frontend:**
-   ```bash
-   npm run build
-   ```
-
-4. **Start the backend server:**
-   ```bash
-   npm start
-   ```
-   *(Alternatively, run `node server.js` directly)*
-
-5. **Open in browser:**
-   Navigate to `http://localhost:3000` (or whatever port the server prints).
+Set `GEMINI_API_KEY` in the process environment for translation and edit assistance. The server does not load `.env` files and the browser never accepts or stores an API key.

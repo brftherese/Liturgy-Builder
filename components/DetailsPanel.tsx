@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { LiturgyItem, MassMetadata } from '../types';
-import { Wand2, BrainCircuit, FileUp, Key, ChevronLeft, ChevronRight, Loader2, Search, Github, X } from 'lucide-react';
+import { Wand2, BrainCircuit, FileUp, ChevronLeft, ChevronRight, Loader2, Search, Github, X } from 'lucide-react';
 import { COMMON_ORDINARIES } from '../constants';
 import { fetchDailyPropers, resolveLiturgicalDay, importLiturgyFromPdf, enrichLiturgyItems } from '../services/geminiService';
 
@@ -19,8 +19,6 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
     setMetadata,
     saveHistory
 }) => {
-  const [apiKey, setApiKey] = useState('');
-  const [isSaved, setIsSaved] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [importStatus, setImportStatus] = useState<string>(""); 
@@ -28,26 +26,13 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
   const [activeTab, setActiveTab] = useState<'details' | 'settings'>('details');
   const [feastOptions, setFeastOptions] = useState<{title: string, date?: string}[]>([]);
   const [showFeastModal, setShowFeastModal] = useState(false);
+  const [dayInfo, setDayInfo] = useState<any>(null);
+  const [massOptions, setMassOptions] = useState<any[]>([]);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const savedKey = localStorage.getItem('custom_gemini_api_key');
-    if (savedKey) {
-        setApiKey(savedKey);
-        setIsSaved(true);
-    }
-  }, []);
+  useEffect(() => { if (!metadata.date) return; fetch(`/api/day?date=${encodeURIComponent(metadata.date)}`).then(r => r.ok ? r.json() : null).then(setDayInfo).catch(() => setDayInfo(null)); }, [metadata.date]);
 
-  const handleSaveKey = () => {
-      if (apiKey.trim()) {
-          localStorage.setItem('custom_gemini_api_key', apiKey.trim());
-          setIsSaved(true);
-      } else {
-          localStorage.removeItem('custom_gemini_api_key');
-          setIsSaved(false);
-      }
-  };
 
   const handleOrdinarySettingChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newSetting = e.target.value;
@@ -63,11 +48,12 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
     }));
   };
 
-  const generatePropers = async (date: string, occasion: string, settingOverride?: string) => {
+  const generatePropers = async (date: string, occasion: string, settingOverride?: string, mass = '') => {
     saveHistory();
     setIsGenerating(true);
     try {
-      const propers = await fetchDailyPropers(date, occasion);
+      const propers = await fetchDailyPropers(date, occasion, settingOverride || metadata.ordinarySetting, mass);
+      if (propers.massChoiceRequired) { setMassOptions(propers.massOptions || []); return; }
       const currentSetting = settingOverride || metadata.ordinarySetting;
 
       const newItems: LiturgyItem[] = propers.map(p => {
@@ -78,14 +64,15 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
         }
 
         return {
-          id: Math.random().toString(36).substr(2, 9),
+          id: crypto.randomUUID(),
           type: p.type,
           title: p.title,
           content: p.text,
           metadata: { 
             reference: p.reference,
             latinContent: p.latinText,
-            setting: setting
+            setting: setting,
+            translationStatus: (p as any).translationStatus
           }
         };
       });
@@ -102,6 +89,8 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
     if (!metadata.date) return;
     generatePropers(metadata.date, metadata.occasion);
   };
+
+  const chooseMass = (mass: string) => { setMassOptions([]); if (metadata.date) generatePropers(metadata.date, metadata.occasion, metadata.ordinarySetting, mass); };
 
   const handleDateLookup = async () => {
     if (!metadata.date) return;
@@ -186,7 +175,8 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
             timeoutPromise
         ]);
         saveHistory();
-        setItems([...items, ...result.items]);
+        const enriched = await enrichLiturgyItems(result.items, result.metadata.date || metadata.date);
+        setItems([...items, ...enriched]);
         setImportStatus("Import complete!");
         await new Promise(r => setTimeout(r, 1500));
       } catch (err: any) {
@@ -226,6 +216,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
       <div className={`flex-1 overflow-hidden relative transition-opacity duration-200 ${isCollapsed ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
         <div className="w-[320px] h-full flex flex-col absolute inset-0">
           <input type="file" ref={fileInputRef} onChange={handlePdfUpload} accept="application/pdf" className="hidden" />
+          {massOptions.length > 0 && <div className="absolute inset-0 z-50 bg-black/10 flex items-center justify-center p-4"><div className="bg-white rounded-lg shadow-xl border border-stone-200 w-full max-w-sm p-4"><h3 className="text-sm font-bold text-stone-800">Choose Christmas Mass</h3><p className="text-xs text-stone-500 mt-1">The Vigil and Mass at Dawn are not available in the Graduale data.</p><div className="space-y-1 mt-3">{massOptions.map((option:any) => <button key={option.mass} onClick={() => chooseMass(option.mass)} className="w-full text-left px-3 py-2 text-sm rounded hover:bg-church-50">{option.label}</button>)}</div></div></div>}
           {showFeastModal && (
         <div className="absolute inset-0 z-50 bg-black/10 backdrop-blur-[1px] flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-lg shadow-xl border border-stone-200 w-full max-w-sm overflow-hidden">
@@ -263,6 +254,8 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
                     <label className="block text-[10px] uppercase tracking-wide font-bold text-stone-500 mb-0.5">Church Name</label>
                     <input type="text" value={metadata.churchName} onChange={(e) => setMetadata({...metadata, churchName: e.target.value})} className="w-full bg-stone-50 border border-stone-200/80 rounded px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-church-500/20 focus:border-church-500 transition-all shadow-inner" />
                   </div>
+                  {dayInfo?.massChoiceRequired && <div className="rounded border border-amber-200 bg-amber-50 p-2 text-[10px] text-amber-800"><div className="font-bold uppercase tracking-wide">Choose which Mass</div><div className="mt-1">This celebration has several Missal Masses. Select it in Occasion / Feast before auto-populating; iBreviary otherwise supplies only one.</div></div>}
+                  {dayInfo?.rubrics && <div className="text-[10px] text-stone-500">Missal rubrics: Gloria <span className="font-semibold">{dayInfo.rubrics.gloria ? 'yes' : 'no'}</span>; Creed <span className="font-semibold">{dayInfo.rubrics.creed ? 'yes' : 'no'}</span>.</div>}
                   <div className="space-y-3">
                     <div>
                       <label className="block text-[10px] uppercase tracking-wide font-bold text-stone-500 mb-0.5">Date</label>
@@ -318,30 +311,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
               </div>
             ) : (
               <div className="flex-1 flex flex-col h-full space-y-4">
-                 <div>
-                   <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wide flex items-center gap-1.5 mb-2">
-                       <Key size={12} className="text-stone-400" /> API Settings
-                   </h3>
-                   <p className="text-[10px] text-stone-500 mb-2 leading-relaxed">
-                       To bypass the server's free-tier limits, you can provide your own paid <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-church-600 hover:underline">Gemini API key</a>. This key never leaves your browser except when sending requests to the proxy.
-                   </p>
-                   <div className="space-y-1.5">
-                       <input 
-                          type="password" 
-                          placeholder="AIzaSy..." 
-                          value={apiKey} 
-                          onChange={(e) => setApiKey(e.target.value)} 
-                          className="w-full bg-stone-50 border border-stone-200/80 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-church-500/20 focus:border-church-500 transition-all shadow-inner font-mono text-xs" 
-                       />
-                       <p className="text-[9px] text-stone-400">Leave blank to use the server's default key.</p>
-                       <button 
-                          onClick={handleSaveKey} 
-                          className="w-full bg-stone-800 text-white rounded-md py-2 text-xs font-semibold uppercase tracking-wide hover:bg-stone-700 transition-colors shadow-sm"
-                       >
-                           {isSaved ? "Saved Locally (Update)" : "Save Key Locally"}
-                       </button>
-                   </div>
-                 </div>
+                 <div className="text-xs text-stone-500 leading-relaxed">Calendar, propers, chant text, and PDF extraction are deterministic and server-backed. AI is used only for translations not already stored and for classifying/editing ambiguous user requests.</div>
                  
                  <div className="mt-auto pt-6 mb-2 text-center">
                     <a href="https://github.com/brftherese/Liturgy-Builder" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-stone-400 hover:text-stone-600 transition-colors text-[10px] font-medium uppercase tracking-wider">

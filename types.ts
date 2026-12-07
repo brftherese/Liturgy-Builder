@@ -15,6 +15,7 @@ export interface LiturgyItem {
     latinContent?: string; // For side-by-side Latin
     pageNumber?: string;
     setting?: string; // For Creed/Ordinary
+    translationStatus?: 'untranslated' | 'unreviewed' | 'reviewed';
   };
 }
 

@@ -23,3 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Runtime state (written by the server)
+data/cache/
+data/translations.json
+data/translations-history.jsonl

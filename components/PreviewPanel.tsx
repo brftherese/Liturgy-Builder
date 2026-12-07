@@ -117,34 +117,6 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
       <head>
         <meta charset="UTF-8">
         <title>${metadata.churchName} - Liturgy</title>
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script>
-          tailwind.config = {
-            theme: {
-              extend: {
-                fontFamily: {
-                  sans: ['Inter', 'sans-serif'],
-                  serif: ['Merriweather', 'serif'],
-                  display: ['Cinzel', 'serif'],
-                },
-                colors: {
-                  church: {
-                    50: '#fcfbf9',
-                    100: '#f6f3ef',
-                    200: '#ede6dd',
-                    300: '#e0d1c1',
-                    400: '#d1bda3',
-                    500: '#ac8e68',
-                    600: '#9d7d59',
-                    700: '#836649',
-                    800: '#6d5540',
-                    900: '#594636',
-                  }
-                }
-              }
-            }
-          }
-        </script>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
         <style>
            ${pageRule}

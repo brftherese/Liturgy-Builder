@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { LiturgyItem, ItemType, MassMetadata, PageSettings } from '../types';
 import { Trash2, ArrowUp, ArrowDown, Wand2, Calendar, GripVertical, Settings, Type as TypeIcon, Languages, BookOpen, Music, Search, Loader2, X, FileUp, Scroll, BrainCircuit, MessageSquare, Send, RotateCcw, Undo2, ChevronRight, ChevronDown, ChevronLeft, PlusCircle } from 'lucide-react';
-import { fetchDailyPropers, translateText, resolveLiturgicalDay, importLiturgyFromPdf, enrichLiturgyItems, processLiturgyEdit } from '../services/geminiService';
+import { translateText, processLiturgyEdit } from '../services/geminiService';
 import { COMMON_ORDINARIES } from '../constants';
 
 interface EditorPanelProps {
@@ -44,7 +44,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ items, setItems, saveH
 
   const createItem = (type: ItemType): LiturgyItem => {
     return {
-      id: Math.random().toString(36).substr(2, 9),
+      id: crypto.randomUUID(),
       type,
       title: type === 'hymn' ? 'New Hymn' : type === 'reading' ? 'New Reading' : type === 'proper' ? 'New Proper' : type === 'ordinary' ? 'Ordinary' : 'New Item',
       content: '',
@@ -126,7 +126,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ items, setItems, saveH
     saveHistory();
     setTranslatingId(item.id);
     try {
-      const translation = await translateText(item.metadata.latinContent);
+      const translation = await translateText(item.metadata.latinContent, item.id, item.metadata.reference);
       handleUpdateItem(item.id, { content: translation });
     } catch (e) {
       alert("Translation failed");
@@ -237,7 +237,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ items, setItems, saveH
                         <div className="flex items-center gap-2 overflow-hidden w-full">
                           <span className="text-gray-400 shrink-0">{isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}</span>
                           <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded text-white shrink-0 w-16 text-center ${item.type === 'hymn' ? 'bg-blue-600' : item.type === 'reading' ? 'bg-red-700' : item.type === 'proper' ? 'bg-amber-600' : item.type === 'ordinary' ? 'bg-slate-600' : 'bg-gray-500'}`}>{item.type}</span>
-                          <div className="flex flex-col truncate flex-1"><span className={`text-xs font-medium truncate ${item.title ? 'text-gray-700' : 'text-gray-400 italic'}`}>{item.title || "Untitled Item"}</span></div>
+                          <div className="flex flex-col truncate flex-1"><span className={`text-xs font-medium truncate ${item.title ? 'text-gray-700' : 'text-gray-400 italic'}`}>{item.title || "Untitled Item"}{item.metadata?.translationStatus === 'unreviewed' && <span className="ml-1 text-[9px] text-amber-700" title="AI translation not yet reviewed">(unreviewed)</span>}</span></div>
                           {!isExpanded && (
                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                                 <button onClick={() => handleMoveItem(index, 'up')} disabled={index === 0} className="p-0.5 hover:bg-gray-100 rounded disabled:opacity-30 text-gray-500"><ArrowUp size={12} /></button>

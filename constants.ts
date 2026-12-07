@@ -3,7 +3,7 @@ import { LiturgyItem, MassMetadata, PageSettings } from './types';
 
 export const DEFAULT_METADATA: MassMetadata = {
   churchName: "St. Ignatius of Loyola Parish",
-  date: new Date().toISOString().split('T')[0],
+  date: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date()),
   time: "7:30 AM & 10:00 AM",
   celebrant: "Fr. Francis Therese Krautter CSJ",
   occasion: "Sunday Mass",
