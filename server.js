@@ -33,7 +33,7 @@ app.use(cors({
     }
 }));
 // Increase JSON payload limit to handle base64 PDFs
-app.use(express.json({ limit: '50mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 // Initialize Gemini
 const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY || process.env.VITE_GEMINI_API_KEY || '';
@@ -42,10 +42,29 @@ if (!apiKey) {
 }
 const ai = new GoogleGenAI({ apiKey: apiKey || 'dummy-key' });
 
+// The proxy was open to anyone on the internet, on a paid key, with any model (found 2026-12-06).
+// Until the AI calls move behind named endpoints: only the app's own models, and a per-address limit.
+const MODELS = new Set(['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-3.1-pro-preview']);
+const LIMIT = 60, WINDOW_MS = 60 * 60_000;
+const hits = new Map();
+function overLimit(ip, now = Date.now()) {
+    const recent = (hits.get(ip) || []).filter((t) => now - t < WINDOW_MS);
+    recent.push(now);
+    hits.set(ip, recent);
+    return recent.length > LIMIT;
+}
+
 // API Route for Gemini Proxy
 app.post('/api/gemini', async (req, res) => {
     try {
         const requestPayload = req.body;
+        if (!MODELS.has(requestPayload?.model)) {
+            return res.status(400).json({ error: 'Model not allowed' });
+        }
+        const ip = req.headers['cf-connecting-ip'] || req.socket.remoteAddress;
+        if (overLimit(ip)) {
+            return res.status(429).json({ error: 'Too many requests from this address; try again in an hour.' });
+        }
         
         // Ensure the model is provided
         if (!requestPayload.model) {
@@ -72,7 +91,7 @@ app.post('/api/gemini', async (req, res) => {
         const status = error?.status || 500;
         res.status(status).json({
             error: error.message || 'Internal Server Error',
-            details: error
+            details: { status: error?.status }
         });
     }
 });
