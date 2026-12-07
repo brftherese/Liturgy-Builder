@@ -54,7 +54,11 @@ export const SPECIAL = {
   nativity_of_john_the_baptist: 'Nativity of John the Baptist', saints_peter_and_paul: 'Saints Peter and Paul', transfiguration_of_the_lord: 'Transfiguration of the Lord',
   assumption_of_the_blessed_virgin_mary: 'Assumption of the Blessed Virgin Mary', exaltation_of_the_holy_cross: 'Exaltation of the Holy Cross',
   birth_of_the_blessed_virgin_mary: 'Birth of the Blessed Virgin Mary', immaculate_conception_of_the_blessed_virgin_mary: 'Immaculate Conception',
-  easter_sunday: 'Easter Sunday', pentecost_sunday: 'Pentecost', palm_sunday_of_the_passion_of_the_lord: 'Palm Sunday', divine_mercy_sunday: 'Second Sunday of Easter'
+  easter_sunday: 'Easter Sunday', pentecost_sunday: 'Pentecost', palm_sunday_of_the_passion_of_the_lord: 'Palm Sunday', divine_mercy_sunday: 'Second Sunday of Easter',
+  // jgabc's other non-Sunday Masses (1 January fell through until 2026-12-06).
+  mary_mother_of_god: 'Blessed Virgin Mary', ash_wednesday: 'Ash Wednesday', annunciation_of_the_lord: 'Annunciation of the Lord',
+  thursday_of_the_lords_supper: 'Maundy Thursday', holy_thursday: 'Maundy Thursday', friday_of_the_passion_of_the_lord: 'Good Friday',
+  presentation_of_the_blessed_virgin_mary: 'Presentation of the Blessed Virgin Mary'
 };
 export function properKey(day, date) {
   if (SPECIAL[day.id]) return SPECIAL[day.id];
