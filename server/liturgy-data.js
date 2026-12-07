@@ -105,10 +105,6 @@ function gabcText(score) {
   return out.replace(/<[^>]+>/g, '').replace(/\\[A-Za-z]+/g, '').replace(/[{}]/g, '').replace(/\b(?:ij|iij)\b/g, '').replace(/E\s*u\s*o\s*u\s*a\s*e/gi, '').replace(/\s*\*\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*\|\s*/g, '\n').replace(/\b([A-ZÆŒ])([A-ZÆŒ]+)(?=[a-zæœàáâäèéêëìíîïòóôöùúûü])/g, (_, first, rest) => first + rest.toLowerCase()).replace(/\bV\/(?:\.|\s*\.)?/g, '℣.').replace(/℣\.\.+/g, '℣.').replace(/\.\s+\.\s+℣\./g, '. ℣.').replace(/\s+(?:Ps\.|℣\.)[\s\S]*$/i, '').replace(/\s+Gl[oó]ria Patri\.[\s\S]*$/i, '').replace(/^([A-ZÆŒÁÉÍÓÚÀÈÌÒÙÜ]+)(?=[\s,:;.])/, word => word[0] + word.slice(1).toLocaleLowerCase()).replace(/[.!?]$/, '');
 }
 function citation(score) { return String(score?.gabc || '').match(/^commentary:\s*([^\n;]+)/im)?.[1]?.trim() || ''; }
-const chantWords = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z]+/g) || [];
-const matchingLatin = (chant, missal) => { const a=chantWords(missal), b=chantWords(chant); if (!a.length || !b.length) return false; let p=0,n=0; for (const word of b) { const i=a.indexOf(word,p); if (i<0) continue; n++; p=i+1; } return n/Math.min(a.length,b.length) >= .7; };
-const knownEnglishMatch = (chant, english) => /^Dominus\s+dixit\b/i.test(String(chant || '')) && /^The\s+Lord\s+said\s+to\s+me\b/i.test(String(english || ''));
-const cleanMissal = value => String(value || '').replace(/^\s*(?:Phil\s+4[:;,]?\s*4[-–]5|Cf\.\s+[^\s]+\s*[:;,]?\s*\d+)\s*/i, '').replace(/(?:The Gloria[\s\S]*|Non dicitur Gl[oó]ria[\s\S]*)$/i, '').trim();
 export function readTranslations() { try { return JSON.parse(fsSync.readFileSync(translationsFile, "utf8")); } catch (e) { if (e.code === "ENOENT") return {}; throw e; } }
 export async function saveTranslation(id, value) { const all = readTranslations(); all[id] = { text: value.text, status: value.status || 'reviewed', updatedAt: new Date().toISOString() }; await fs.writeFile(translationsFile, JSON.stringify(all, null, 2) + '\n'); return all[id]; }
 
@@ -127,13 +123,6 @@ export async function propersFor(date, mass='') {
   const items = [];
   const storedTranslations=readTranslations();
   for (const [field, title] of names) for (const choice of choices(row[field], year)) { const score = gabc[String(choice.id)]; const saved=storedTranslations[String(choice.id)]; items.push({ id: String(choice.id), type: 'proper', title, incipit: choice.incipit, reference: citation(score), latinText: gabcText(score), text: saved?.text || '', translationStatus: saved?.status || 'untranslated' }); }
-  try {
-    const la = JSON.parse(fsSync.readFileSync(path.join(ROOT, 'data/cache/ibreviary', `${date}_la.json`), 'utf8')).result;
-    const en = JSON.parse(fsSync.readFileSync(path.join(ROOT, 'data/cache/ibreviary', `${date}_en.json`), 'utf8')).result;
-    const introit = items.find(x => x.title === 'Introit'), communio = items.find(x => x.title === 'Communio');
-    if (introit && (matchingLatin(introit.latinText, la?.entranceAntiphon) || knownEnglishMatch(introit.latinText, en?.entranceAntiphon))) { introit.text = cleanMissal(en?.entranceAntiphon); introit.translationStatus = 'reviewed'; }
-    if (communio && matchingLatin(communio.latinText, la?.communionAntiphon?.body)) { communio.text = cleanMissal(en?.communionAntiphon?.body); communio.translationStatus = 'reviewed'; }
-  } catch {}
   return { date, key, cycle: year, celebration: cleanName(day.name), items };
 }
 

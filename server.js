@@ -7,6 +7,7 @@ import { GoogleGenAI } from '@google/genai';
 import { dayFor, searchFeasts } from './server/liturgy-data.js';
 import { ibreviaryFor } from './server/ibreviary.js';
 import { routeHandlers } from './server/routes.js';
+import { forwardWrites } from './server/primary.js';
 
 const root=path.dirname(fileURLToPath(import.meta.url)), app=express(), PORT=process.env.PORT||3000;
 const origins=new Set(['https://liturgy.saintignatius.us','http://localhost:3000','http://localhost:5173','http://localhost:13745']);
@@ -18,6 +19,7 @@ function allowAI(address){const now=Date.now(), recent=(hits.get(address)||[]).f
 const key=process.env.GEMINI_API_KEY||process.env.API_KEY, ai=key?new GoogleGenAI({apiKey:key}):null;
 async function generate(contents,config={}){if(!ai)throw new Error('AI translation/edit service is not configured.');return ai.models.generateContent({model:'gemini-3.5-flash',contents,config});}
 const h=routeHandlers({allowAI,ip,generate});
+app.use(forwardWrites(process.env.PRIMARY_ORIGIN));
 app.get('/api/day',async(req,res)=>{try{res.json(await dayFor(req.query.date||new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver'}).format(new Date())))}catch(e){res.status(400).json({error:e.message})}});
 app.get('/api/feasts',async(req,res)=>{try{res.json(await searchFeasts(req.query.q||''))}catch(e){res.status(400).json({error:e.message})}});
 app.get('/api/propers',h.propers); app.get('/api/ibreviary',async(req,res)=>{try{res.json(await ibreviaryFor(req.query.date,req.query.lang||'en'))}catch(e){res.status(400).json({error:e.message})}});

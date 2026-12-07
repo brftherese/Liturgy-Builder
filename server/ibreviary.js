@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { parseAntiphonAndCollect, parseCommunionAntiphonAndPrayer, parseCreedRubric, parseCelebrationTitle, parseGloriaRubric, parseReadings } from './ibreviary-parser.js';
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), CACHE = path.join(ROOT, 'data/cache/ibreviary');
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), CACHE = process.env.IBREVIARY_CACHE || path.join(ROOT, 'data/cache/ibreviary');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 function addReadingCitations(html, readings) {
   const doc = new JSDOM(String(html || '')).window.document;
@@ -24,7 +24,7 @@ function parseResult(date, lang, html) {
 export async function ibreviaryFor(date, lang = 'en', request = globalThis.fetch) {
   if (!/^\d{4}-\d\d-\d\d$/.test(date) || !/^[a-z]{2}$/.test(lang)) throw new Error('Invalid iBreviary date or language.');
   await fs.mkdir(CACHE, { recursive: true }); const file = path.join(CACHE, `${date}_${lang}.json`);
-  try { const cached = JSON.parse(await fs.readFile(file, 'utf8')); if (cached.rawHtml) return parseResult(date, lang, cached.rawHtml); return cached.result || cached; } catch {}
+  try { const cached = JSON.parse(await fs.readFile(file, 'utf8')); if (cached.rawHtml) return parseResult(date, lang, cached.rawHtml); if (cached.antiphons && cached.readings) return parseResult(date, lang, cached); return cached.result || cached; } catch {}
   const [, y, m, d] = date.match(/^(\d{4})-(\d\d)-(\d\d)$/), headers = { 'User-Agent': 'Sanctus-Liturgy-Builder/2.0 (+https://liturgy.saintignatius.us)', Referer: 'https://www.ibreviary.com/m2/opzioni.php' };
   const initial = await request('https://www.ibreviary.com/m2/opzioni.php?b=1', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ lang, giorno: d, mese: m, anno: y, ok: 'ok' }), redirect: 'follow' });
   if (!initial.ok) throw new Error(`iBreviary options returned ${initial.status}`);

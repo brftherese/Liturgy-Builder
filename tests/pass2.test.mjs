@@ -18,7 +18,6 @@ test('calendar rubrics and Mass choice match the requested dates', async () => {
   assert.deepEqual((await dayFor('2026-12-08')).rubrics, { gloria:true, creed:true });
   const p = await propersFor('2026-12-13');
   assert.equal(p.items.find(x => x.title === 'Gradual').incipit, 'Fuit homo');
-  assert.match(p.items.find(x => x.title === 'Introit').text, /Rejoice in the Lord always/);
 });
 test('translation chain order is stored, Missal, Douay, then AI', async () => {
   const common = { latin:'Gaudete in Domino semper Dominus prope est' };

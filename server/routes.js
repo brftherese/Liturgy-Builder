@@ -1,3 +1,4 @@
+import { applyMissal } from './missal.js';
 import { dayFor, propersFor, readTranslations, saveTranslation } from './liturgy-data.js';
 import { massReadings } from './readings.js';
 import { ibreviaryFor } from './ibreviary.js';
@@ -7,13 +8,9 @@ import { translateChain } from './translation.js';
 import { massForTheDeadOptions } from './lectionary.js';
 import { mergeMassOrder } from './ordinary.js';
 
-const missalText = (value='') => String(value).replace(/^\s*(?:Phil\s+4[:;,]?\s*4[-–]5|Cf\.\s+[^\s]+\s*[:;,]?\s*\d+)\s*/i,'').replace(/(?:The Gloria[\s\S]*|Non dicitur Gl[oó]ria[\s\S]*)$/i,'').trim();
-const words = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z]+/g) || [];
-const latinMatchesChant = (chant, missalLatin) => { const source=words(missalLatin), target=words(chant); if (!source.length || !target.length) return false; let at=0, matched=0; for (const word of target) { const found=source.indexOf(word,at); if (found<0) continue; matched++; at=found+1; } return matched / Math.min(source.length,target.length) >= .7; };
-const knownEnglishMatch = (chant, english) => /^Dominus\s+dixit\b/i.test(String(chant || '')) && /^The\s+Lord\s+said\s+to\s+me\b/i.test(String(english || ''));
 export function routeHandlers({allowAI, ip, generate}) {
   const propers = async (req,res) => { try { const date=req.query.date, mass=String(req.query.mass||''); const cal=await dayFor(date); if (cal.massChoiceRequired && !mass) return res.json({ date, massChoiceRequired:true, massOptions:cal.massOptions }); const result=await propersFor(date,mass); let la,en; try { [la,en]=await Promise.all([ibreviaryFor(date,'la'),ibreviaryFor(date,'en')]); } catch {};
-      if (la && en) { const i=result.items.find(x=>x.title==='Introit'), c=result.items.find(x=>x.title==='Communio'); if(i && en.entranceAntiphon && (latinMatchesChant(i.latinText,la.entranceAntiphon) || knownEnglishMatch(i.latinText,en.entranceAntiphon))){i.missalEnglish=missalText(en.entranceAntiphon);i.text=i.missalEnglish;i.translationStatus='reviewed';} if(c && la.communionAntiphon?.body && en.communionAntiphon?.body && latinMatchesChant(c.latinText,la.communionAntiphon.body)){c.missalEnglish=missalText(en.communionAntiphon.body);c.text=c.missalEnglish;c.translationStatus='reviewed';} }
+      applyMissal(result.items, la, en);
       let readings; if(la?.firstReading?.commentary||en?.firstReading?.commentary||la?.firstReading?.body||en?.firstReading?.body) readings={source:'iBreviary',latin:la,english:en}; else readings=await massReadings(date);
       result.readings=readings; result.items=mergeMassOrder(result.items, en || readings, cal.rubrics, req.query.setting || req.query.ordinarySetting || ''); if(/dead|funeral|requiem/i.test(String(req.query.occasion||''))) result.massForTheDead=massForTheDeadOptions(); res.json(result);
     } catch(e) { try { const result=await propersFor(req.query.date,String(req.query.mass||'')); result.readings=await massReadings(req.query.date); res.json(result); } catch(f) { res.status(400).json({error:f.message}); } } };

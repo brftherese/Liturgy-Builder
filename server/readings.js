@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'), cacheDir=path.join(ROOT,'data/cache/readings');
+const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..'), cacheDir=process.env.READINGS_CACHE||path.join(ROOT,'data/cache/readings');
 const UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 let deps={request:globalThis.fetch}, testDeps=false;
 export function setMassReadingsDepsForTest(value={}) { deps={request:globalThis.fetch,...value}; testDeps=Object.keys(value).length>0; }
