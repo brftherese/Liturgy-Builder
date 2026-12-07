@@ -99,6 +99,23 @@ function choices(value, year) { return Array.isArray(value) ? value : (value?.[y
 // The Introit and Communio stop before their psalm verse and the Gloria Patri; the Gradual, Alleluia, Tract and
 // Offertory keep their verses (℣.), which are part of the chant.
 const ANTIPHONS = new Set(['Introit', 'Communio']);
+// The owner, 2026-12-06: "we don't need the doxology each time, but we do want the first of the psalm verses
+// (not more than that if a source and summit version provides more)". So the Introit and Communio keep the
+// antiphon and their first psalm verse, and drop the Gloria Patri and any further verses.
+export function firstVerseOnly(text) {
+  let out = String(text).replace(/\s+Gl[oó]ria Patri\b[\s\S]*$/i, '');
+  const first = out.search(/\s(?:Ps\.|℣\.)\s/);
+  if (first >= 0) {
+    const next = out.slice(first + 4).search(/\s(?:Ps\.|℣\.)\s/);
+    if (next >= 0) out = out.slice(0, first + 4 + next);
+  }
+  return out.trim().replace(/[.!?]$/, '');
+}
+/** { antiphon, verse } of an Introit or Communio, the verse without its "Ps." / "℣." label. */
+export function splitVerse(text) {
+  const m = String(text).match(/^([\s\S]*?)\s(?:Ps\.|℣\.)\s([\s\S]*)$/);
+  return m ? { antiphon: m[1].trim(), verse: m[2].trim() } : { antiphon: String(text).trim(), verse: '' };
+}
 function gabcText(score, title = '') {
   if (!score) return '';
   const raw = String(score.gabc || ''); const body = (raw.includes('%%') ? raw.split('%%').slice(1).join('%%') : raw).replace(/^[ \t]*%[^\n]*$/gm, '');
@@ -106,7 +123,7 @@ function gabcText(score, title = '') {
   for (const match of body.matchAll(/([^()]*)\(([^)]*)\)/g)) { out += match[1]; last = match.index + match[0].length; }
   out += body.slice(last);
   const text = out.replace(/<[^>]+>/g, '').replace(/\\[A-Za-z]+/g, '').replace(/[{}]/g, '').replace(/\b(?:ij|iij)\b/g, '').replace(/E\s*u\s*o\s*u\s*a\s*e/gi, '').replace(/\s*\*\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*\|\s*/g, '\n').replace(/\b([A-ZÆŒ])([A-ZÆŒ]+)(?=[a-zæœàáâäèéêëìíîïòóôöùúûü])/g, (_, first, rest) => first + rest.toLowerCase()).replace(/\bV\/(?:\.|\s*\.)?/g, '℣.').replace(/℣\.\.+/g, '℣.').replace(/\.\s+\.\s+℣\./g, '. ℣.').replace(/^([A-ZÆŒÁÉÍÓÚÀÈÌÒÙÜ]+)(?=[\s,:;.])/, word => word[0] + word.slice(1).toLocaleLowerCase()).replace(/[.!?]$/, '');
-  return ANTIPHONS.has(title) ? text.replace(/\s+(?:Ps\.|℣\.)[\s\S]*$/i, '').replace(/\s+Gl[oó]ria Patri\.[\s\S]*$/i, '').replace(/[.!?]$/, '') : text;
+  return ANTIPHONS.has(title) ? firstVerseOnly(text) : text;
 }
 function citation(score) { return String(score?.gabc || '').match(/^commentary:\s*([^\n;]+)/im)?.[1]?.trim() || ''; }
 export function readTranslations() { try { return JSON.parse(fsSync.readFileSync(translationsFile, "utf8")); } catch (e) { if (e.code === "ENOENT") return {}; throw e; } }

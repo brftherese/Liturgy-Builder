@@ -27,3 +27,12 @@ test('latinMatches ignores accents and punctuation and needs most words in order
   assert.equal(latinMatches('Gaudéte in Dómino semper : íterum dico, gaudéte', 'Gaudete in Domino semper: iterum dico, gaudete.'), true);
   assert.equal(latinMatches('Scápulis suis obumbrábit tibi', 'Non in solo pane vivit homo'), false);
 });
+
+test('Introit keeps its first psalm verse, never the Gloria Patri or a second verse', async () => {
+  const { firstVerseOnly, splitVerse } = await import('../server/liturgy-data.js');
+  const sourceAndSummit = 'Gaudéte in Dómino semper. Ps. Benedixísti, Dómine, terram tuam. ℣. Remisísti iniquitátem plebis tuae. Glória Patri. E u o u a e';
+  assert.equal(firstVerseOnly(sourceAndSummit), 'Gaudéte in Dómino semper. Ps. Benedixísti, Dómine, terram tuam');
+  assert.deepEqual(splitVerse('Gaudéte in Dómino semper. Ps. Benedixísti, Dómine'), { antiphon: 'Gaudéte in Dómino semper.', verse: 'Benedixísti, Dómine' });
+  const p = await propersFor('2026-12-13');
+  assert.match(p.items.find((x) => x.title === 'Introit').latinText, /Ps\. Benedixísti, Dómine, terram tuam : avertísti captivitátem Jacob$/);
+});
