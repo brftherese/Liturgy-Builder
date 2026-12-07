@@ -140,10 +140,16 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
              font-size: ${baseFontSizePt}pt;
              line-height: ${pageSettings.lineHeight};
            }
-           .sheet { display: flex; break-after: page; page-break-after: always; overflow: hidden; }
+           .sheet { display: flex; break-after: page; page-break-after: always; overflow: hidden; position: relative;
+             width: ${g.pageWidthPx * (is2Up ? 2 : 1)}px; height: ${g.pageHeightPx}px; background: white; }
+           /* On screen, before the dialog: sheets of paper on grey, as in the preview. */
+           @media screen {
+             html, body { background: #e7e5e4 !important; }
+             body { padding: 28px 0 !important; }
+             .sheet { margin: 0 auto 28px; box-shadow: 0 12px 32px rgba(0,0,0,0.16); outline: 1px solid rgba(0,0,0,0.05); }
+           }
            .sheet:last-child { break-after: auto; page-break-after: auto; }
            .pg { position: relative; overflow: hidden; flex: none; }
-           .two-up { position: relative; }
            .cut { position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px dashed #000; opacity: 0.2; }
 
            /* Color Override */
