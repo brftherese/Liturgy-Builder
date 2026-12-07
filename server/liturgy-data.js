@@ -111,11 +111,6 @@ export function firstVerseOnly(text) {
   }
   return out.trim().replace(/[.!?]$/, '');
 }
-/** { antiphon, verse } of an Introit or Communio, the verse without its "Ps." / "℣." label. */
-export function splitVerse(text) {
-  const m = String(text).match(/^([\s\S]*?)\s(?:Ps\.|℣\.)\s([\s\S]*)$/);
-  return m ? { antiphon: m[1].trim(), verse: m[2].trim() } : { antiphon: String(text).trim(), verse: '' };
-}
 function gabcText(score, title = '') {
   if (!score) return '';
   const raw = String(score.gabc || ''); const body = (raw.includes('%%') ? raw.split('%%').slice(1).join('%%') : raw).replace(/^[ \t]*%[^\n]*$/gm, '');

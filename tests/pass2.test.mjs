@@ -19,9 +19,8 @@ test('calendar rubrics and Mass choice match the requested dates', async () => {
   const p = await propersFor('2026-12-13');
   assert.equal(p.items.find(x => x.title === 'Gradual').incipit, 'Fuit homo');
 });
-test('translation chain order is stored, Missal, Douay, then AI', async () => {
+test('translation chain order is stored, Douay, then AI', async () => {
   const common = { latin:'Gaudete in Domino semper Dominus prope est' };
   assert.equal((await translateChain(common, { stored:{text:'stored',status:'reviewed'}, generate:async()=>{throw Error('AI');} })).source, 'stored');
-  assert.equal((await translateChain(common, { missal:{latin:'Gaudete in Domino semper Dominus prope est',english:'Missal'}, generate:async()=>{throw Error('AI');} })).source, 'missal');
   assert.equal((await translateChain({latin:'not a psalm',citation:'Ps 1:1'}, { generate:async()=> 'AI' })).source, 'ai');
 });

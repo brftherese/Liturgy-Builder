@@ -1,5 +1,3 @@
-import { applyMissal } from './missal.js';
-import { splitVerse } from './liturgy-data.js';
 import { dayFor, propersFor, readTranslations, saveTranslation } from './liturgy-data.js';
 import { massReadings } from './readings.js';
 import { ibreviaryFor } from './ibreviary.js';
@@ -11,21 +9,12 @@ import { mergeMassOrder } from './ordinary.js';
 
 export function routeHandlers({allowAI, ip, generate}) {
   const propers = async (req,res) => { try { const date=req.query.date, mass=String(req.query.mass||''); const cal=await dayFor(date); if (cal.massChoiceRequired && !mass) return res.json({ date, massChoiceRequired:true, massOptions:cal.massOptions }); const result=await propersFor(date,mass); let la,en; try { [la,en]=await Promise.all([ibreviaryFor(date,'la'),ibreviaryFor(date,'en')]); } catch {};
-      applyMissal(result.items, la, en);
-      // The Missal's English covers the antiphon only; the first psalm verse (which he wants printed) gets its own
-      // English, stored under '<chant id>-ps' so his correction of it sticks too.
-      for (const item of result.items.filter(x => ['Introit','Communio'].includes(x.title) && x.missalEnglish)) {
-        const { verse } = splitVerse(item.latinText);
-        if (!verse) continue;
-        try { const v = await translateOne(`${item.id}-ps`, verse, item.reference, req); item.text = `${item.missalEnglish}\nPs. ${v.text}`; if (v.status !== 'reviewed') item.translationStatus = 'unreviewed'; }
-        catch (err) { console.error(`[propers] ${item.title} verse not translated: ${err.message}`); }
-      }
       let readings; if(la?.firstReading?.commentary||en?.firstReading?.commentary||la?.firstReading?.body||en?.firstReading?.body) readings={source:'iBreviary',latin:la,english:en}; else readings=await massReadings(date);
       result.readings=readings; result.items=mergeMassOrder(result.items, en || readings, cal.rubrics, req.query.setting || req.query.ordinarySetting || ''); if(/dead|funeral|requiem/i.test(String(req.query.occasion||''))) result.massForTheDead=massForTheDeadOptions(); res.json(result);
     } catch(e) { try { const result=await propersFor(req.query.date,String(req.query.mass||'')); result.readings=await massReadings(req.query.date); res.json(result); } catch(f) { res.status(400).json({error:f.message}); } } };
-  // One chant's English through the chain: stored (his edits) → Douay-Rheims on a matching verse → one AI translation,
-  // stored and marked unreviewed. The Missal's English is not here: applyMissal puts it on the Introit and Communio
-  // in /api/propers, and only when its Latin is the same text.
+  // One chant's English, a translation of its own Latin (the owner, 2026-12-06: "we want a translation of the
+  // latin - not the approximation that comes from the roman missal"): stored (his edits) → Douay-Rheims on a
+  // matching psalm verse → one AI translation, stored and marked unreviewed.
   const translateOne = async (id, latin, citation, req) => {
     const saved = readTranslations()[id];
     if (saved) return { id, text: saved.text, status: saved.status, source: 'stored' };
