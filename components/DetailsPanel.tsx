@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { LiturgyItem, MassMetadata } from '../types';
 import { Wand2, BrainCircuit, FileUp, ChevronLeft, ChevronRight, Loader2, Search, Github, X } from 'lucide-react';
 import { COMMON_ORDINARIES } from '../constants';
-import { translateText, fetchDailyPropers, resolveLiturgicalDay, importLiturgyFromPdf, enrichLiturgyItems } from '../services/geminiService';
+import { translateText, fetchPropers, fetchOtherMasses, toProper, resolveLiturgicalDay, importLiturgyFromPdf, enrichLiturgyItems } from '../services/geminiService';
 
 interface DetailsPanelProps {
   items: LiturgyItem[];
@@ -28,9 +28,17 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
   const [showFeastModal, setShowFeastModal] = useState(false);
   const [dayInfo, setDayInfo] = useState<any>(null);
   const [massOptions, setMassOptions] = useState<any[]>([]);
+  // The chant chooser: the server's last answer (each proper's options, the day's celebrations), the Mass chosen
+  // (use: a celebration of the day or a Mass by name; mass: one of a feast's several Masses) and the chants chosen.
+  const [propersInfo, setPropersInfo] = useState<any>(null);
+  const [otherMasses, setOtherMasses] = useState<any[]>([]);
+  const [massChoice, setMassChoice] = useState<{ mass: string; use: string; choose: Record<string, string> }>({ mass: '', use: '', choose: {} });
+  const [busySlot, setBusySlot] = useState<string | null>(null);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => { fetchOtherMasses().then(setOtherMasses).catch(() => setOtherMasses([])); }, []);
+  useEffect(() => { setPropersInfo(null); }, [metadata.date]);
   useEffect(() => { if (!metadata.date) return; fetch(`/api/day?date=${encodeURIComponent(metadata.date)}`).then(r => r.ok ? r.json() : null).then(setDayInfo).catch(() => setDayInfo(null)); }, [metadata.date]);
 
 
@@ -48,15 +56,31 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
     }));
   };
 
-  const generatePropers = async (date: string, occasion: string, settingOverride?: string, mass = '') => {
+  // Propers with no English yet: the server's chain (stored, Douay-Rheims, one AI translation marked unreviewed)
+  // fills them one at a time, each shown as soon as it arrives.
+  const fillTranslations = async (list: LiturgyItem[]) => {
+    for (const item of list) {
+      const latin = item.metadata?.latinContent, chantId = item.metadata?.chantId;
+      if (item.type !== 'proper' || item.content || !latin || !chantId) continue;
+      try {
+        const english = await translateText(latin, chantId, item.metadata?.reference);
+        setItems(prev => prev.map(x => x.id === item.id && !x.content ? { ...x, content: english, metadata: { ...x.metadata, translationStatus: 'unreviewed' } } : x));
+      } catch (err) {
+        console.error(`Translation of ${item.title} failed`, err);
+      }
+    }
+  };
+
+  const generatePropers = async (date: string, occasion: string, settingOverride?: string, mass = '', use = '') => {
     saveHistory();
     setIsGenerating(true);
     try {
-      const propers = await fetchDailyPropers(date, occasion, settingOverride || metadata.ordinarySetting, mass);
-      if (propers.massChoiceRequired) { setMassOptions(propers.massOptions || []); return; }
+      const result = await fetchPropers(date, { setting: settingOverride || metadata.ordinarySetting, mass, use });
+      if (result.massChoiceRequired) { setMassOptions(result.massOptions || []); return; }
+      const propers = (result.items || []).map(toProper);
       const currentSetting = settingOverride || metadata.ordinarySetting;
 
-      const newItems: LiturgyItem[] = propers.map(p => {
+      const newItems: LiturgyItem[] = propers.map((p: any) => {
         const isCredo = p.title.toLowerCase().includes('creed') || p.title.toLowerCase().includes('credo');
         let setting = undefined;
         if (p.type === 'ordinary') {
@@ -72,38 +96,59 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
             reference: p.reference,
             latinContent: p.latinText,
             setting: setting,
-            translationStatus: (p as any).translationStatus,
-            chantId: p.type === 'proper' ? String((p as any).id || '') || undefined : undefined
+            translationStatus: p.translationStatus,
+            chantId: p.type === 'proper' ? String(p.id || '') || undefined : undefined,
+            slot: p.type === 'proper' ? p.slot : undefined
           }
         };
       });
       setItems(newItems);
-      // Propers with no English yet: the server's chain (stored, Douay-Rheims, one AI translation marked
-      // unreviewed) fills them one at a time, each shown as soon as it arrives.
-      for (const item of newItems) {
-        const latin = item.metadata?.latinContent, chantId = item.metadata?.chantId;
-        if (item.type !== 'proper' || item.content || !latin || !chantId) continue;
-        try {
-          const english = await translateText(latin, chantId, item.metadata?.reference);
-          setItems(prev => prev.map(x => x.id === item.id && !x.content ? { ...x, content: english, metadata: { ...x.metadata, translationStatus: 'unreviewed' } } : x));
-        } catch (err) {
-          console.error(`Translation of ${item.title} failed`, err);
-        }
-      }
-    } catch (e) {
+      setPropersInfo(result);
+      setMassChoice({ mass, use, choose: {} });
+      await fillTranslations(newItems);
+    } catch (e: any) {
       console.error(e);
-      alert("Failed to generate propers. Please check API key configuration.");
+      alert(e?.message || "Failed to generate propers.");
     } finally {
       setIsGenerating(false);
     }
   };
+
+  // Another chant for one proper: only that item changes, in place; the rest of the booklet is left as edited.
+  const chooseChant = async (slot: string, id: string) => {
+    if (!metadata.date) return;
+    const choose = { ...massChoice.choose, [slot]: id };
+    setBusySlot(slot);
+    try {
+      const result = await fetchPropers(metadata.date, { setting: metadata.ordinarySetting, mass: massChoice.mass, use: massChoice.use, choose });
+      const p = (result.items || []).find((x: any) => x.type === 'proper' && x.slot === slot);
+      if (!p) return;
+      saveHistory();
+      let changed: LiturgyItem | null = null;
+      setItems(prev => prev.map(x => {
+        if (x.type !== 'proper' || x.metadata?.slot !== slot) return x;
+        changed = { ...x, title: p.title, content: p.text || '', metadata: { ...x.metadata, latinContent: p.latinText || '', reference: p.reference || '', chantId: String(p.id), translationStatus: p.translationStatus } };
+        return changed;
+      }));
+      setPropersInfo(result);
+      setMassChoice(prev => ({ ...prev, choose }));
+      setTimeout(() => { if (changed) fillTranslations([changed]); }, 0);
+    } catch (e: any) {
+      alert(e?.message || 'Could not load that chant.');
+    } finally {
+      setBusySlot(null);
+    }
+  };
+
+  // Another Mass (an optional memorial, a Common, a votive or ritual Mass): the propers are built afresh.
+  const chooseUse = (use: string) => { if (metadata.date) generatePropers(metadata.date, metadata.occasion, metadata.ordinarySetting, massChoice.mass, use); };
 
   const handleAutoPopulate = () => {
     if (!metadata.date) return;
     generatePropers(metadata.date, metadata.occasion);
   };
 
-  const chooseMass = (mass: string) => { setMassOptions([]); if (metadata.date) generatePropers(metadata.date, metadata.occasion, metadata.ordinarySetting, mass); };
+  const chooseMass = (mass: string) => { setMassOptions([]); if (metadata.date) generatePropers(metadata.date, metadata.occasion, metadata.ordinarySetting, mass, massChoice.use); };
 
   const handleDateLookup = async () => {
     if (!metadata.date) return;
@@ -229,7 +274,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
       <div className={`flex-1 overflow-hidden relative transition-opacity duration-200 ${isCollapsed ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
         <div className="w-[320px] h-full flex flex-col absolute inset-0">
           <input type="file" ref={fileInputRef} onChange={handlePdfUpload} accept="application/pdf" className="hidden" />
-          {massOptions.length > 0 && <div className="absolute inset-0 z-50 bg-black/10 flex items-center justify-center p-4"><div className="bg-white rounded-lg shadow-xl border border-stone-200 w-full max-w-sm p-4"><h3 className="text-sm font-bold text-stone-800">Choose Christmas Mass</h3><p className="text-xs text-stone-500 mt-1">The Vigil and Mass at Dawn are not available in the Graduale data.</p><div className="space-y-1 mt-3">{massOptions.map((option:any) => <button key={option.mass} onClick={() => chooseMass(option.mass)} className="w-full text-left px-3 py-2 text-sm rounded hover:bg-church-50">{option.label}</button>)}</div></div></div>}
+          {massOptions.length > 0 && <div className="absolute inset-0 z-50 bg-black/10 backdrop-blur-[1px] flex items-center justify-center p-4"><div className="bg-white rounded-lg shadow-xl border border-stone-200 w-full max-w-sm overflow-hidden"><div className="bg-church-50 p-3 border-b border-stone-100 flex items-center justify-between"><h3 className="text-sm font-bold text-church-800">Which Mass?</h3><button onClick={() => setMassOptions([])} className="text-stone-400 hover:text-stone-600"><X size={16} /></button></div><div className="p-2 space-y-1">{massOptions.map((option:any) => <button key={option.mass} onClick={() => chooseMass(option.mass)} className="w-full text-left px-3 py-2 text-sm rounded hover:bg-church-50 text-stone-700 hover:text-church-800 transition-colors">{option.label}</button>)}</div></div></div>}
           {showFeastModal && (
         <div className="absolute inset-0 z-50 bg-black/10 backdrop-blur-[1px] flex items-center justify-center p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-lg shadow-xl border border-stone-200 w-full max-w-sm overflow-hidden">
@@ -315,6 +360,50 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
                     {isImporting ? <Loader2 size={12} className="animate-spin"/> : <FileUp size={12} />} {isImporting ? "Processing PDF..." : "Import from PDF"}
                   </button>
                   
+                  {propersInfo?.items?.some((x: any) => x.type === 'proper') && (() => {
+                    const propers = propersInfo.items.filter((x: any) => x.type === 'proper');
+                    const celebrations = propersInfo.celebrations || [];
+                    const groups = Array.from(new Set(otherMasses.map((m: any) => m.group)));
+                    return (
+                      <div className="mt-3 rounded-md border border-stone-200 bg-stone-50/70 p-2.5 space-y-2.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-[10px] uppercase tracking-wide font-bold text-stone-500">Chants</span>
+                          <span className="text-[10px] text-stone-400 truncate" title="Ordo Cantus Missae (1988) and Graduale Romanum (1974)">{propersInfo.ocm ? `Ordo Cantus Missae ${propersInfo.ocm}` : 'Graduale Romanum'}</span>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-stone-500 mb-0.5">Mass</label>
+                          <select value={massChoice.use} onChange={(e) => chooseUse(e.target.value)} disabled={isGenerating} className="w-full bg-white border border-stone-200 rounded px-2 py-1 text-xs text-stone-700 focus:outline-none focus:ring-2 focus:ring-church-500/20 focus:border-church-500">
+                            <optgroup label="This day">
+                              {celebrations.map((c: any, i: number) => <option key={c.use} value={i === 0 ? '' : c.use}>{c.label}{c.rank === 'optional memorial' ? ' (optional)' : ''}</option>)}
+                            </optgroup>
+                            {groups.map((g: any) => <optgroup key={g} label={g}>{otherMasses.filter((m: any) => m.group === g).map((m: any) => <option key={m.use} value={m.use}>{m.label}</option>)}</optgroup>)}
+                          </select>
+                        </div>
+                        <div className="grid grid-cols-[62px_1fr] items-center gap-x-2 gap-y-1.5">
+                          {propers.map((p: any) => (
+                            <React.Fragment key={p.slot}>
+                              <span className="text-[10px] text-stone-500 truncate">{p.title}</span>
+                              <div className="relative min-w-0">
+                                {p.options?.length > 1 ? (
+                                  <select value={p.id} onChange={(e) => chooseChant(p.slot, e.target.value)} disabled={!!busySlot} title={p.note || ''} className="w-full bg-white border border-stone-200 rounded pl-2 pr-6 py-1 text-xs font-serif text-stone-800 focus:outline-none focus:ring-2 focus:ring-church-500/20 focus:border-church-500 disabled:opacity-60">
+                                    {Array.from(new Set(p.options.map((o: any) => o.group || ''))).map((g: any) => (
+                                      <optgroup key={g} label={g || 'Chants'}>
+                                        {p.options.filter((o: any) => (o.group || '') === g).map((o: any) => <option key={o.id} value={o.id}>{o.incipit}</option>)}
+                                      </optgroup>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <div className="px-2 py-1 text-xs font-serif text-stone-700 truncate" title={p.note || ''}>{p.incipit}</div>
+                                )}
+                                {busySlot === p.slot && <Loader2 size={12} className="absolute right-6 top-1/2 -translate-y-1/2 animate-spin text-church-600" />}
+                              </div>
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {isImporting && importStatus && (
                      <div className="bg-church-50 rounded-md p-3 border border-church-100 shadow-sm animate-in fade-in slide-in-from-top-1">
                          <div className="flex items-center gap-2 text-xs font-medium text-church-800"><BrainCircuit size={14} className="text-church-600 animate-pulse" /><span>{importStatus}</span></div>

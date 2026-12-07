@@ -12,10 +12,10 @@ import { createHash } from 'node:crypto';
 const latinKey = (latin) => 'latin:' + createHash('sha256').update(String(latin).normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase()).digest('hex').slice(0, 24);
 
 export function routeHandlers({allowAI, ip, generate}) {
-  const propers = async (req,res) => { try { const date=req.query.date, mass=String(req.query.mass||''); const cal=await dayFor(date); if (cal.massChoiceRequired && !mass) return res.json({ date, massChoiceRequired:true, massOptions:cal.massOptions }); const result=await propersFor(date,mass); let la,en; try { [la,en]=await Promise.all([ibreviaryFor(date,'la'),ibreviaryFor(date,'en')]); } catch {};
+  const propers = async (req,res) => { try { const date=req.query.date, mass=String(req.query.mass||''); const cal=await dayFor(date); if (cal.massChoiceRequired && !mass) return res.json({ date, massChoiceRequired:true, massOptions:cal.massOptions }); const choose=String(req.query.choose||''), use=String(req.query.use||''); const result=await propersFor(date,mass,choose,use); let la,en; try { [la,en]=await Promise.all([ibreviaryFor(date,'la'),ibreviaryFor(date,'en')]); } catch {};
       let readings; if(la?.firstReading?.commentary||en?.firstReading?.commentary||la?.firstReading?.body||en?.firstReading?.body) readings={source:'iBreviary',latin:la,english:en}; else readings=await massReadings(date);
       result.readings=readings; result.items=mergeMassOrder(result.items, en || readings, cal.rubrics, req.query.setting || req.query.ordinarySetting || ''); if(/dead|funeral|requiem/i.test(String(req.query.occasion||''))) result.massForTheDead=massForTheDeadOptions(); res.json(result);
-    } catch(e) { try { const result=await propersFor(req.query.date,String(req.query.mass||'')); result.readings=await massReadings(req.query.date); res.json(result); } catch(f) { res.status(400).json({error:f.message}); } } };
+    } catch(e) { try { const result=await propersFor(req.query.date,String(req.query.mass||''),String(req.query.choose||''),String(req.query.use||'')); result.readings=await massReadings(req.query.date); res.json(result); } catch(f) { res.status(400).json({error:f.message}); } } };
   // One chant's English, a translation of its own Latin (the owner, 2026-12-06: "we want a translation of the
   // latin - not the approximation that comes from the roman missal"): stored (his edits) → Douay-Rheims on a
   // matching psalm verse → one AI translation, stored and marked unreviewed.

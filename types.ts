@@ -17,6 +17,7 @@ export interface LiturgyItem {
     setting?: string; // For Creed/Ordinary
     translationStatus?: 'untranslated' | 'unreviewed' | 'reviewed';
     chantId?: string; // GregoBase id of a Graduale proper: its stored translation and his corrections are kept under it
+    slot?: string; // in, gr, al, tr, seq, of, co: which proper of the Mass this chant is (the chooser replaces it in place)
   };
 }
 

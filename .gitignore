@@ -28,3 +28,4 @@ dist-ssr
 data/cache/
 data/translations.json
 data/translations-history.jsonl
+__pycache__/

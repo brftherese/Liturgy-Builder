@@ -18,11 +18,12 @@ test('every Sunday in the requested calendar range has a mapped proper', async (
   }
 });
 
-test('Christmas selects the two configured jgabc Masses', async () => {
-  await assert.rejects(() => propersFor('2026-12-25'), /multiple Masses/);
+test('Christmas offers its four Masses: night and day from jgabc, the vigil and dawn from the OCM', async () => {
+  await assert.rejects(() => propersFor('2026-12-25'), /four Masses/);
   assert.equal((await propersFor('2026-12-25', 'night')).key, 'Nativity Mass at Midnight');
   assert.equal((await propersFor('2026-12-25', 'day')).key, 'Nativity Mass at Day');
-  await assert.rejects(() => propersFor('2026-12-25', 'dawn'), /Vigil and Mass at Dawn/);
+  assert.equal((await propersFor('2026-12-25', 'dawn')).key, 'christmas-dawn');
+  assert.equal((await propersFor('2026-12-25', 'vigil')).key, 'christmas-vigil');
 });
 
 test('mass-booklet parser agrees on all captured raw iBreviary pages', async (t) => {
