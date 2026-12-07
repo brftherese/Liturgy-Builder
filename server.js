@@ -11,7 +11,7 @@ import { forwardWrites } from './server/primary.js';
 
 const root=path.dirname(fileURLToPath(import.meta.url)), app=express(), PORT=process.env.PORT||3000;
 const origins=new Set(['https://liturgy.saintignatius.us','http://localhost:3000','http://localhost:5173','http://localhost:13745']);
-app.use((req,res,next)=>{const origin=req.headers.origin;if(origin&&!origins.has(origin))return res.status(403).json({error:'Origin is not allowed.'});next();});
+app.use((req,res,next)=>{const origin=req.headers.origin;if(req.path.startsWith('/api/')&&origin&&!origins.has(origin))return res.status(403).json({error:'Origin is not allowed.'});next();});
 app.use(cors({origin:true})); app.use(express.json({limit:'25mb'}));
 const hits=new Map(), WINDOW=60*60_000, LIMIT=60;
 function ip(req){return req.headers['cf-connecting-ip']||req.socket.remoteAddress||'unknown';}

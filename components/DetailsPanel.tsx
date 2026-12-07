@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { LiturgyItem, MassMetadata } from '../types';
 import { Wand2, BrainCircuit, FileUp, ChevronLeft, ChevronRight, Loader2, Search, Github, X } from 'lucide-react';
 import { COMMON_ORDINARIES } from '../constants';
-import { fetchDailyPropers, resolveLiturgicalDay, importLiturgyFromPdf, enrichLiturgyItems } from '../services/geminiService';
+import { translateText, fetchDailyPropers, resolveLiturgicalDay, importLiturgyFromPdf, enrichLiturgyItems } from '../services/geminiService';
 
 interface DetailsPanelProps {
   items: LiturgyItem[];
@@ -72,11 +72,24 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
             reference: p.reference,
             latinContent: p.latinText,
             setting: setting,
-            translationStatus: (p as any).translationStatus
+            translationStatus: (p as any).translationStatus,
+            chantId: p.type === 'proper' ? String((p as any).id || '') || undefined : undefined
           }
         };
       });
       setItems(newItems);
+      // Propers with no English yet: the server's chain (stored, Douay-Rheims, one AI translation marked
+      // unreviewed) fills them one at a time, each shown as soon as it arrives.
+      for (const item of newItems) {
+        const latin = item.metadata?.latinContent, chantId = item.metadata?.chantId;
+        if (item.type !== 'proper' || item.content || !latin || !chantId) continue;
+        try {
+          const english = await translateText(latin, chantId, item.metadata?.reference);
+          setItems(prev => prev.map(x => x.id === item.id && !x.content ? { ...x, content: english, metadata: { ...x.metadata, translationStatus: 'unreviewed' } } : x));
+        } catch (err) {
+          console.error(`Translation of ${item.title} failed`, err);
+        }
+      }
     } catch (e) {
       console.error(e);
       alert("Failed to generate propers. Please check API key configuration.");

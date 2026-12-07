@@ -96,13 +96,17 @@ function massOptionsFor(day, date) {
 }
 
 function choices(value, year) { return Array.isArray(value) ? value : (value?.[year?.slice(-1)] || []); }
-function gabcText(score) {
+// The Introit and Communio stop before their psalm verse and the Gloria Patri; the Gradual, Alleluia, Tract and
+// Offertory keep their verses (℣.), which are part of the chant.
+const ANTIPHONS = new Set(['Introit', 'Communio']);
+function gabcText(score, title = '') {
   if (!score) return '';
   const raw = String(score.gabc || ''); const body = (raw.includes('%%') ? raw.split('%%').slice(1).join('%%') : raw).replace(/^[ \t]*%[^\n]*$/gm, '');
   let out = ''; let last = 0;
   for (const match of body.matchAll(/([^()]*)\(([^)]*)\)/g)) { out += match[1]; last = match.index + match[0].length; }
   out += body.slice(last);
-  return out.replace(/<[^>]+>/g, '').replace(/\\[A-Za-z]+/g, '').replace(/[{}]/g, '').replace(/\b(?:ij|iij)\b/g, '').replace(/E\s*u\s*o\s*u\s*a\s*e/gi, '').replace(/\s*\*\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*\|\s*/g, '\n').replace(/\b([A-ZÆŒ])([A-ZÆŒ]+)(?=[a-zæœàáâäèéêëìíîïòóôöùúûü])/g, (_, first, rest) => first + rest.toLowerCase()).replace(/\bV\/(?:\.|\s*\.)?/g, '℣.').replace(/℣\.\.+/g, '℣.').replace(/\.\s+\.\s+℣\./g, '. ℣.').replace(/\s+(?:Ps\.|℣\.)[\s\S]*$/i, '').replace(/\s+Gl[oó]ria Patri\.[\s\S]*$/i, '').replace(/^([A-ZÆŒÁÉÍÓÚÀÈÌÒÙÜ]+)(?=[\s,:;.])/, word => word[0] + word.slice(1).toLocaleLowerCase()).replace(/[.!?]$/, '');
+  const text = out.replace(/<[^>]+>/g, '').replace(/\\[A-Za-z]+/g, '').replace(/[{}]/g, '').replace(/\b(?:ij|iij)\b/g, '').replace(/E\s*u\s*o\s*u\s*a\s*e/gi, '').replace(/\s*\*\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*\|\s*/g, '\n').replace(/\b([A-ZÆŒ])([A-ZÆŒ]+)(?=[a-zæœàáâäèéêëìíîïòóôöùúûü])/g, (_, first, rest) => first + rest.toLowerCase()).replace(/\bV\/(?:\.|\s*\.)?/g, '℣.').replace(/℣\.\.+/g, '℣.').replace(/\.\s+\.\s+℣\./g, '. ℣.').replace(/^([A-ZÆŒÁÉÍÓÚÀÈÌÒÙÜ]+)(?=[\s,:;.])/, word => word[0] + word.slice(1).toLocaleLowerCase()).replace(/[.!?]$/, '');
+  return ANTIPHONS.has(title) ? text.replace(/\s+(?:Ps\.|℣\.)[\s\S]*$/i, '').replace(/\s+Gl[oó]ria Patri\.[\s\S]*$/i, '').replace(/[.!?]$/, '') : text;
 }
 function citation(score) { return String(score?.gabc || '').match(/^commentary:\s*([^\n;]+)/im)?.[1]?.trim() || ''; }
 export function readTranslations() { try { return JSON.parse(fsSync.readFileSync(translationsFile, "utf8")); } catch (e) { if (e.code === "ENOENT") return {}; throw e; } }
@@ -122,7 +126,7 @@ export async function propersFor(date, mass='') {
   const year = cycle(day); const names = [['introitus','Introit'],['graduale','Gradual'],['alleluia','Alleluia'],['tractus','Tract'],['sequentia','Sequence'],['offertorium','Offertorio'],['communio','Communio']];
   const items = [];
   const storedTranslations=readTranslations();
-  for (const [field, title] of names) for (const choice of choices(row[field], year)) { const score = gabc[String(choice.id)]; const saved=storedTranslations[String(choice.id)]; items.push({ id: String(choice.id), type: 'proper', title, incipit: choice.incipit, reference: citation(score), latinText: gabcText(score), text: saved?.text || '', translationStatus: saved?.status || 'untranslated' }); }
+  for (const [field, title] of names) for (const choice of choices(row[field], year)) { const score = gabc[String(choice.id)]; const saved=storedTranslations[String(choice.id)]; items.push({ id: String(choice.id), type: 'proper', title, incipit: choice.incipit, reference: citation(score), latinText: gabcText(score, title), text: saved?.text || '', translationStatus: saved?.status || 'untranslated' }); }
   return { date, key, cycle: year, celebration: cleanName(day.name), items };
 }
 

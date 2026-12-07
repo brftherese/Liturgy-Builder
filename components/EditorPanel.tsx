@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { LiturgyItem, ItemType, MassMetadata, PageSettings } from '../types';
 import { Trash2, ArrowUp, ArrowDown, Wand2, Calendar, GripVertical, Settings, Type as TypeIcon, Languages, BookOpen, Music, Search, Loader2, X, FileUp, Scroll, BrainCircuit, MessageSquare, Send, RotateCcw, Undo2, ChevronRight, ChevronDown, ChevronLeft, PlusCircle } from 'lucide-react';
-import { translateText, processLiturgyEdit } from '../services/geminiService';
+import { translateText, processLiturgyEdit, saveTranslation } from '../services/geminiService';
 import { COMMON_ORDINARIES } from '../constants';
 
 interface EditorPanelProps {
@@ -126,8 +126,8 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ items, setItems, saveH
     saveHistory();
     setTranslatingId(item.id);
     try {
-      const translation = await translateText(item.metadata.latinContent, item.id, item.metadata.reference);
-      handleUpdateItem(item.id, { content: translation });
+      const translation = await translateText(item.metadata.latinContent, item.metadata.chantId || item.id, item.metadata.reference);
+      handleUpdateItem(item.id, { content: translation, metadata: { ...item.metadata, translationStatus: 'unreviewed' } });
     } catch (e) {
       alert("Translation failed");
     } finally {
@@ -263,7 +263,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ items, setItems, saveH
                                 {item.metadata?.latinContent && !item.content && <button onClick={() => handleTranslate(item)} disabled={translatingId === item.id} className="absolute bottom-4 right-2 text-xs bg-white border border-gray-200 px-2 py-1 rounded shadow-sm hover:bg-gray-50 flex items-center gap-1 text-church-600">{translatingId === item.id ? '...' : <><Languages size={12}/> Translate</>}</button>}
                             </div>
                         )}
-                        <textarea value={item.content} onChange={(e) => handleUpdateItem(item.id, { content: e.target.value })} placeholder="Content..." rows={item.content.split('\n').length > 5 ? 8 : 3} className="w-full text-sm text-gray-600 border border-gray-200 rounded p-2 focus:ring-1 focus:ring-church-500 focus:border-church-500 font-serif" />
+                        <textarea value={item.content} onChange={(e) => handleUpdateItem(item.id, { content: e.target.value })} onBlur={(e) => { const chantId = item.metadata?.chantId, text = e.target.value.trim(); if (chantId && text && item.metadata?.translationStatus !== 'reviewed') { saveTranslation(chantId, text).then(() => handleUpdateItem(item.id, { content: e.target.value, metadata: { ...item.metadata, translationStatus: 'reviewed' } })).catch(err => console.error('Saving the translation failed', err)); } }} placeholder="Content..." rows={item.content.split('\n').length > 5 ? 8 : 3} className="w-full text-sm text-gray-600 border border-gray-200 rounded p-2 focus:ring-1 focus:ring-church-500 focus:border-church-500 font-serif" />
                       </div>
                       )}
                     </div>
