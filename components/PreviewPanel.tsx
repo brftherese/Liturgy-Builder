@@ -88,10 +88,12 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
     const g = geometry(pageSettings);
     // An explicit size: "statement" is not a CSS page size, and browsers silently printed it on Letter.
     const pageRule = is2Up
-        ? `@page { size: 11in 8.5in; margin: ${marginValue}in 0; }`
-        : `@page { margin: ${marginValue}in; size: ${g.wIn}in ${g.hIn}in; }`;
+        ? `@page { size: ${g.wIn * 2}in ${g.hIn}in; margin: 0; }`
+        : `@page { margin: 0; size: ${g.wIn}in ${g.hIn}in; }`;
     // The app's own stylesheets, so the print lays out exactly like the preview it was fitted in.
+    // (Not the preview panel's own print rules: their @page margins, !important, shrank every printed page by an inch.)
     const appCss = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+        .filter((n) => n.tagName === 'LINK' || !/@page/.test(n.textContent || ''))
         .map((n) => n.tagName === 'LINK' ? `<link rel="stylesheet" href="${(n as HTMLLinkElement).href}">` : `<style>${n.textContent || ''}</style>`)
         .join('\n');
 
@@ -107,19 +109,17 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
 
     const innerHtml = contentRef.current.innerHTML;
 
-    // For standard print, we DO NOT wrap in a constrained container. We let it flow naturally.
-    const contentHtml = is2Up 
-        ? `
-            <div class="split-layout">
-                <div class="split-col left-col">
-                    <div class="content-wrapper">${innerHtml}</div>
-                </div>
-                <div class="split-col right-col">
-                    <div class="content-wrapper">${innerHtml}</div>
-                </div>
-            </div>
-          `
-        : `<div class="standard-flow">${innerHtml}</div>`;
+    // Print the preview's own pages, not a second layout: every printed page is a window onto the same page-high
+    // columns the preview shows, so the print breaks exactly where the preview does (a reflowed 2-Up broke onto
+    // 3 sheets what the preview showed on 2). 2-Up puts each page twice on a landscape Letter sheet.
+    const cols = `height:${g.pageHeightPx}px;width:${g.pageWidthPx}px;box-sizing:border-box;padding:${g.marginPx}px;`
+        + `column-width:${g.printableWidthPx}px;column-count:auto;column-fill:auto;column-gap:${gapPx + g.marginPx * 2}px;`
+        + `font-size:${baseFontSizePt}pt;line-height:${pageSettings.lineHeight};`;
+    const page = (i: number) => `<div class="pg" style="width:${g.pageWidthPx}px;height:${g.pageHeightPx}px">`
+        + `<div style="position:absolute;top:0;left:${-i * (g.pageWidthPx + gapPx)}px"><div style="${cols}">${innerHtml}</div></div></div>`;
+    const contentHtml = Array.from({ length: totalPages }, (_, i) => is2Up
+        ? `<div class="sheet two-up">${page(i)}<div class="cut"></div>${page(i)}</div>`
+        : `<div class="sheet">${page(i)}</div>`).join('');
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -140,10 +140,11 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
              font-size: ${baseFontSizePt}pt;
              line-height: ${pageSettings.lineHeight};
            }
-           .standard-flow { width: ${g.printableWidthPx}px; margin: 0; padding: 0; }
-           .split-layout { display: flex; width: 100%; overflow: visible; }
-           .split-col { width: 50%; box-sizing: border-box; padding: 0 ${pageSettings.margins}in; position: relative; }
-           .left-col::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; border-right: 1px dashed #000; opacity: 0.2; }
+           .sheet { display: flex; break-after: page; page-break-after: always; overflow: hidden; }
+           .sheet:last-child { break-after: auto; page-break-after: auto; }
+           .pg { position: relative; overflow: hidden; flex: none; }
+           .two-up { position: relative; }
+           .cut { position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px dashed #000; opacity: 0.2; }
 
            /* Color Override */
            ${colorOverride}
