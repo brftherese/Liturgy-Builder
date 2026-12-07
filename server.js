@@ -22,6 +22,10 @@ app.get('/api/day',async(req,res)=>{try{res.json(await dayFor(req.query.date||ne
 app.get('/api/feasts',async(req,res)=>{try{res.json(await searchFeasts(req.query.q||''))}catch(e){res.status(400).json({error:e.message})}});
 app.get('/api/propers',h.propers); app.get('/api/ibreviary',async(req,res)=>{try{res.json(await ibreviaryFor(req.query.date,req.query.lang||'en'))}catch(e){res.status(400).json({error:e.message})}});
 app.post('/api/translate',h.translate); app.put('/api/translations/:id',h.putTranslation); app.post('/api/import-pdf',h.pdf); app.post('/api/edit',h.edit);
-app.use(express.static(path.join(root,'dist'))); app.use((req,res)=>req.path.startsWith('/api/')?res.status(404).json({error:'Not found'}):res.sendFile(path.join(root,'dist','index.html')));
+// The page itself is never cached: the NUC replica's files all carry a 1970 date, so a browser asking "changed since?"
+// was always told no and kept running an old build (2026-12-06). Built scripts have new names each build: cached a year.
+const fresh=(res)=>res.set('Cache-Control','no-store');
+app.use(express.static(path.join(root,'dist'),{lastModified:false,setHeaders:(res,file)=>{if(file.endsWith('.html'))fresh(res);else if(file.includes(`${path.sep}assets${path.sep}`))res.set('Cache-Control','public, max-age=31536000, immutable');}}));
+app.use((req,res)=>req.path.startsWith('/api/')?res.status(404).json({error:'Not found'}):(fresh(res),res.sendFile(path.join(root,'dist','index.html'),{lastModified:false})));
 if(process.env.NODE_ENV!=='test')app.listen(PORT,()=>console.log(`Sanctus Liturgy Builder listening on ${PORT}`));
 export { app, allowAI };
