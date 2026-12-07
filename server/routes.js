@@ -6,6 +6,10 @@ import { applyEditOperations } from './edit.js';
 import { translateChain } from './translation.js';
 import { massForTheDeadOptions } from './lectionary.js';
 import { mergeMassOrder } from './ordinary.js';
+import { createHash } from 'node:crypto';
+
+// The same Latin is never translated twice: an AI translation is also kept under the hash of its Latin.
+const latinKey = (latin) => 'latin:' + createHash('sha256').update(String(latin).normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase()).digest('hex').slice(0, 24);
 
 export function routeHandlers({allowAI, ip, generate}) {
   const propers = async (req,res) => { try { const date=req.query.date, mass=String(req.query.mass||''); const cal=await dayFor(date); if (cal.massChoiceRequired && !mass) return res.json({ date, massChoiceRequired:true, massOptions:cal.massOptions }); const result=await propersFor(date,mass); let la,en; try { [la,en]=await Promise.all([ibreviaryFor(date,'la'),ibreviaryFor(date,'en')]); } catch {};
@@ -16,19 +20,21 @@ export function routeHandlers({allowAI, ip, generate}) {
   // latin - not the approximation that comes from the roman missal"): stored (his edits) → Douay-Rheims on a
   // matching psalm verse → one AI translation, stored and marked unreviewed.
   const translateOne = async (id, latin, citation, req) => {
-    const saved = readTranslations()[id];
+    const all = readTranslations(), hash = latinKey(latin), saved = all[id] || all[hash];
     if (saved) return { id, text: saved.text, status: saved.status, source: 'stored' };
     const result = await translateChain({ latin, citation }, { generate: async (text) => {
       if (!allowAI(ip(req))) throw Object.assign(new Error('Too many AI requests; try again in an hour.'), { status: 429 });
-      const r = await generate(`Translate this Latin liturgical chant into traditional English. Return only the translation.\n${text}`);
-      return r.text || '';
+      return generate(text, { job: 'translate', system: 'Translate this Latin liturgical chant into English for a Catholic worship aid. Translate the Latin as given, closely and in a dignified traditional register ("thou" for God, as Douay-Rheims); do not substitute the Roman Missal\'s or any other existing version. Keep "Ps." and "℣." markers and line breaks. Return only the translation.' });
     } });
-    const stored = await saveTranslation(id, result);
+    // Chant ids keep their own entry (his corrections go there); free text from the editor only under its hash.
+    const isChant = !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id);
+    const stored = await saveTranslation(isChant ? id : hash, result);
+    if (isChant && result.source === 'ai') await saveTranslation(hash, result);
     return { id, ...stored, source: result.source };
   };
   const translate = async (req,res) => { try { const {id,latin,citation}=req.body||{}; if(!id||!latin)return res.status(400).json({error:'id and latin are required'}); res.json(await translateOne(id, latin, citation, req)); } catch(e){res.status(e.status||500).json({error:e.message||'Translation failed.'});} };
   const putTranslation = async (req,res) => { try { if(!allowAI(ip(req)))return res.status(429).json({error:'Too many requests; try again in an hour.'}); const origin=req.headers.origin; if(!origin||!['https://liturgy.saintignatius.us','http://localhost:3000','http://localhost:5173','http://localhost:13745'].includes(origin))return res.status(403).json({error:'Translations require the site Origin.'}); const value=String(req.body?.text||''); if(!value)return res.status(400).json({error:'text is required'}); if(value.length>20000)return res.status(413).json({error:'text is too long'}); const old=readTranslations()[req.params.id]; if(old) await (await import('node:fs/promises')).appendFile(new URL('../data/translations-history.jsonl',import.meta.url),JSON.stringify({id:req.params.id,previous:old,at:new Date().toISOString()})+'\n'); res.json({id:req.params.id,...await saveTranslation(req.params.id,req.body)}); }catch(e){res.status(500).json({error:e.message});} };
   const pdf=async(req,res)=>{try{if(!allowAI(ip(req)))return res.status(429).json({error:'Too many requests; try again in an hour.'});const encoded=req.body?.data||req.body?.base64Pdf;if(!encoded)return res.status(400).json({error:'PDF data is required'});res.json(await importPdf(Buffer.from(encoded,'base64')));}catch(e){res.status(400).json({error:e.message});}};
-  const edit=async(req,res)=>{try{const {items,instruction}=req.body||{};if(!Array.isArray(items)||!instruction)return res.status(400).json({error:'items and instruction are required'});if(!allowAI(ip(req)))return res.status(429).json({error:'Too many AI requests; try again in an hour.'});const r=await generate(`You edit a Catholic worship aid. Return JSON operations only. Items: ${JSON.stringify(items)}\nRequest: ${instruction}`,{responseMimeType:'application/json'}), result=JSON.parse(r.text||'{}');res.json({items:applyEditOperations(items,result.operations||[]),reply:result.reply||'Updated the liturgy.',operations:result.operations||[]});}catch(e){res.status(500).json({error:e.message||'I could not process that edit.'});}};
+  const edit=async(req,res)=>{try{const {items,instruction}=req.body||{};if(!Array.isArray(items)||!instruction)return res.status(400).json({error:'items and instruction are required'});if(!allowAI(ip(req)))return res.status(429).json({error:'Too many AI requests; try again in an hour.'});const text=await generate(`Items: ${JSON.stringify(items)}\nRequest: ${instruction}`,{job:'edit',system:'You edit a Catholic worship aid. Answer with JSON only, no prose or code fence: {"operations":[...],"reply":"what changed"}. Operations: {"op":"add","after_id","item"}, {"op":"update","id","fields"}, {"op":"move","id","after_id"}, {"op":"delete","id"}, after_id null puts it first (delete only when the request asks to remove something).'}), result=JSON.parse(text.replace(/^```\w*\s*|\s*```$/g,'')||'{}');res.json({items:applyEditOperations(items,result.operations||[]),reply:result.reply||'Updated the liturgy.',operations:result.operations||[]});}catch(e){res.status(500).json({error:e.message||'I could not process that edit.'});}};
   return {propers,translate,putTranslation,pdf,edit};
 }

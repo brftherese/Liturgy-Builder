@@ -26,4 +26,4 @@ node --test
 node server.js
 ```
 
-Set `GEMINI_API_KEY` in the process environment for translation and edit assistance. The server does not load `.env` files and the browser never accepts or stores an API key.
+AI (first translation of a chant, chat edits) goes through infinity's `/ai/v1` endpoint on the same machine (`server/ai.js`): translations on Claude Opus 5.5 (the Claude API credit, then Claude on Antigravity), edits on Gemini 4 Hydrogen. The app holds no AI key. Every translation is stored (by chant id, and by a hash of its Latin), so no Latin is translated twice; usage is in `npm run ai-usage` in `~/infinity`.
