@@ -1,5 +1,6 @@
 
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useLayoutEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { LiturgyItem, MassMetadata, PageSettings } from '../types';
 import { PAGE_DIMENSIONS } from '../constants';
 import { Printer, ZoomIn, ZoomOut, Maximize2, Minimize2, RefreshCw, ScanLine, FileText, Settings2, ChevronDown, Columns } from 'lucide-react';
@@ -23,48 +24,51 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
   const [showFitMenu, setShowFitMenu] = useState(false);
   const [forceBlackText, setForceBlackText] = useState(false);
 
-  const dim = PAGE_DIMENSIONS[pageSettings.size];
   const PPI = 96; // Standard CSS Inch
-  
-  // Dimensional Calculations
-  const pageHeightPx = parseFloat(dim.height.replace('in', '')) * PPI;
-  const pageWidthPx = parseFloat(dim.width.replace('in', '')) * PPI;
-  const marginPx = pageSettings.margins * PPI;
-  
-  // Printable area (strictly used for page count calculation)
-  const printableHeightPx = pageHeightPx - (marginPx * 2);
-  const printableWidthPx = pageWidthPx - (marginPx * 2);
-  
   const gapPx = 48; // 0.5 inch visual gap between pages in spread view
 
-  // BASE FONT SIZE CALCULATION
+  // One geometry for the preview, the measuring copy and the print: the page as printed (landscape swaps).
+  const geometry = (s: PageSettings) => {
+    const dim = PAGE_DIMENSIONS[s.size];
+    let w = parseFloat(dim.width), h = parseFloat(dim.height);
+    if (s.orientation === 'landscape') [w, h] = [h, w];
+    const marginPx = s.margins * PPI;
+    return { wIn: w, hIn: h, pageWidthPx: w * PPI, pageHeightPx: h * PPI, marginPx,
+      printableWidthPx: w * PPI - marginPx * 2, printableHeightPx: h * PPI - marginPx * 2 };
+  };
+  const { pageWidthPx, pageHeightPx, marginPx, printableWidthPx } = geometry(pageSettings);
   const baseFontSizePt = 11 * pageSettings.fontScale;
 
-  // Calculate page count based on actual content height from the hidden measure div
-  useEffect(() => {
-    if (!hiddenMeasureRef.current) return;
-
-    const measure = () => {
-        const contentHeight = hiddenMeasureRef.current?.scrollHeight || 0;
-        if (contentHeight === 0) {
-            setTotalPages(1);
-            return;
-        }
-        // Calculate raw pages needed
-        const pages = Math.ceil(contentHeight / printableHeightPx);
-        setTotalPages(Math.max(1, pages));
+  // Pages are the browser's own fragmentation, as in print: the content flows into page-high columns, honouring
+  // the same break rules (sections kept whole, headings with what follows), and the pages are the columns it fills.
+  const columnStyle = (s: PageSettings): React.CSSProperties => {
+    const g = geometry(s);
+    return {
+      height: `${g.pageHeightPx}px`, columnCount: 'auto', columnFill: 'auto', columnWidth: `${g.printableWidthPx}px`,
+      columnGap: `${gapPx + g.marginPx * 2}px`, fontSize: `${11 * s.fontScale}pt`, lineHeight: s.lineHeight,
+      padding: `${g.marginPx}px`, width: `${g.pageWidthPx}px`, boxSizing: 'border-box',
     };
+  };
+  const countPages = (el: HTMLElement | null, s: PageSettings) => {
+    if (!el) return 1;
+    const g = geometry(s), box = el.getBoundingClientRect();
+    let right = 0;
+    el.querySelectorAll('*').forEach((n) => { const r = (n as HTMLElement).getBoundingClientRect(); if (r.height > 0 && r.width > 0) right = Math.max(right, r.left - box.left); });
+    return Math.max(1, Math.floor((right - g.marginPx) / (g.printableWidthPx + gapPx + g.marginPx * 2) + 1e-6) + 1);
+  };
 
-    // Initial measure
+  // The settings the hidden copy is laid out with: the page's own, or a candidate while Smart Fit searches.
+  const [measureSettings, setMeasureSettings] = useState<PageSettings | null>(null);
+  const [fitNote, setFitNote] = useState('');
+
+  useLayoutEffect(() => {
+    if (measureSettings) return;
+    const measure = () => setTotalPages(countPages(hiddenMeasureRef.current, pageSettings));
     measure();
-
-    // Observe changes to the content size
-    const observer = new ResizeObserver(measure);
-    observer.observe(hiddenMeasureRef.current);
-
-    return () => observer.disconnect();
-  }, [printableHeightPx, items, pageSettings, baseFontSizePt]);
-
+    let live = true;
+    document.fonts?.ready.then(() => { if (live) measure(); });
+    return () => { live = false; };
+  }, [items, metadata, pageSettings, measureSettings]);
 
   const totalLayoutWidth = totalPages * pageWidthPx + Math.max(0, totalPages - 1) * gapPx;
   const scaledWidth = totalLayoutWidth * zoom;
@@ -81,9 +85,15 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
     // 1. @page: Defines physical margins.
     // For 2-Up, we apply vertical margins to the page itself so they repeat on every sheet.
     // We set horizontal margins to 0 because the split columns handle the side spacing.
-    const pageRule = is2Up 
-        ? `@page { size: letter landscape; margin: ${marginValue}in 0; }`
-        : `@page { margin: ${marginValue}in; size: ${pageSettings.size} ${pageSettings.orientation}; }`;
+    const g = geometry(pageSettings);
+    // An explicit size: "statement" is not a CSS page size, and browsers silently printed it on Letter.
+    const pageRule = is2Up
+        ? `@page { size: 11in 8.5in; margin: ${marginValue}in 0; }`
+        : `@page { margin: ${marginValue}in; size: ${g.wIn}in ${g.hIn}in; }`;
+    // The app's own stylesheets, so the print lays out exactly like the preview it was fitted in.
+    const appCss = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+        .map((n) => n.tagName === 'LINK' ? `<link rel="stylesheet" href="${(n as HTMLLinkElement).href}">` : `<style>${n.textContent || ''}</style>`)
+        .join('\n');
 
     const colorOverride = forceBlackText ? `
         *, .text-church-900, .text-church-800, .text-church-700, .text-gray-500, .text-gray-400, .text-red-700, .text-blue-600, .text-gray-600, .text-gray-900 {
@@ -118,89 +128,22 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
         <meta charset="UTF-8">
         <title>${metadata.churchName} - Liturgy</title>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+        ${appCss}
         <style>
            ${pageRule}
-           
-           html {
-             -webkit-print-color-adjust: exact;
-             print-color-adjust: exact;
-             height: auto;
-           }
-           
+           /* The app's print rules hide all but its own preview; this window holds only the booklet. */
+           @media print { body * { visibility: visible !important; } }
+           html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+           html, body { height: auto !important; overflow: visible !important; background: white !important; }
            body {
-             margin: 0;
-             padding: 0;
-             background: white;
-             font-size: ${baseFontSizePt}pt; 
+             margin: 0; padding: 0; display: block !important;
+             font-size: ${baseFontSizePt}pt;
              line-height: ${pageSettings.lineHeight};
-             font-family: 'Inter', sans-serif;
-             -webkit-font-smoothing: antialiased;
-             height: auto;
-             overflow: visible;
-             display: block;
            }
-
-           /* Helper: Ensure elements don't get stuck at the bottom */
-           p, h1, h2, h3, .group {
-             orphans: 3;
-             widows: 3;
-           }
-           
-           .font-serif { font-family: 'Merriweather', serif; }
-           .font-display { font-family: 'Cinzel', serif; }
-           .font-sans { font-family: 'Inter', sans-serif; }
-
-           /* Layout Containers */
-           .standard-flow {
-             width: 100%;
-             margin: 0;
-             padding: 0;
-             /* We do NOT add padding here. @page handles margins on all pages. */
-           }
-
-           /* 2-Up Split Layout */
-           .split-layout {
-             display: flex;
-             width: 100%;
-             overflow: visible; 
-             /* We allow the flex container to grow indefinitely so content flows to next pages */
-           }
-           .split-col {
-             width: 50%;
-             box-sizing: border-box;
-             /* Only apply horizontal padding. Vertical is handled by @page to ensure it repeats on page 2+ */
-             padding: 0 ${pageSettings.margins}in; 
-             position: relative;
-           }
-           .left-col::after {
-             content: "";
-             position: absolute;
-             top: 0; bottom: 0; right: 0;
-             border-right: 1px dashed #000;
-             opacity: 0.2;
-           }
-
-           /* Typography Utilities */
-           .text-center { text-align: center; }
-           .text-right { text-align: right; }
-           .text-justify { text-align: justify; }
-           .font-bold { font-weight: 700; }
-           .italic { font-style: italic; }
-           .uppercase { text-transform: uppercase; }
-           .flex { display: flex; }
-           .grid { display: grid; }
-           .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-           .gap-4 { gap: 1rem; }
-           .items-center { align-items: center; }
-           .justify-between { justify-content: space-between; }
-           .justify-center { justify-content: center; }
-           .border-b { border-bottom-width: 1px; border-style: solid; border-color: #e5e7eb; }
-           .border-t { border-top-width: 1px; border-style: solid; border-color: #e5e7eb; }
-           .border-r { border-right-width: 1px; border-style: solid; border-color: #e5e7eb; }
-           .border-l-2 { border-left-width: 2px; border-style: solid; border-color: #e5e7eb; }
-           .border-double { border-style: double; }
-           .text-sm { font-size: 0.875em; }
-           .text-xs { font-size: 0.75em; }
+           .standard-flow { width: ${g.printableWidthPx}px; margin: 0; padding: 0; }
+           .split-layout { display: flex; width: 100%; overflow: visible; }
+           .split-col { width: 50%; box-sizing: border-box; padding: 0 ${pageSettings.margins}in; position: relative; }
+           .left-col::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; border-right: 1px dashed #000; opacity: 0.2; }
 
            /* Color Override */
            ${colorOverride}
@@ -209,7 +152,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
       <body>
         ${contentHtml}
         <script>
-            window.onload = () => { setTimeout(() => window.print(), 500); };
+            window.onload = () => { (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => setTimeout(() => window.print(), 150)); };
         </script>
       </body>
       </html>
@@ -250,36 +193,43 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
     return `p. ${clean}`;
   };
 
-  const handleSmartFit = (targetPages: number) => {
+  // Smart Fit: the largest size whose real layout fills no more than the target pages. Each candidate is laid out in
+  // the hidden copy and its pages counted, so one press finds the fit (line wrapping isn't proportional, so a
+  // single ratio needed several presses).
+  const handleSmartFit = async (targetPages: number) => {
     if (!hiddenMeasureRef.current) return;
-    const currentHeight = hiddenMeasureRef.current.scrollHeight;
-    const availableHeight = printableHeightPx * targetPages;
-    const targetFillHeight = availableHeight * 0.95; 
-    let ratio = targetFillHeight / currentHeight;
-
-    setPageSettings(prev => {
-        const safeRatio = Math.pow(ratio, 0.9);
-        const newFont = Math.min(2.5, Math.max(0.6, prev.fontScale * safeRatio));
-        const newGap = Math.min(2.5, Math.max(0.2, prev.verticalGapScale * safeRatio));
-        const newHeader = Math.min(1.8, Math.max(0.6, prev.headerScale * safeRatio));
-        const newLineHeight = Math.min(2.0, Math.max(1.0, prev.lineHeight * Math.pow(safeRatio, 0.3)));
-
-        return {
-            ...prev,
-            fontScale: parseFloat(newFont.toFixed(2)),
-            verticalGapScale: parseFloat(newGap.toFixed(2)),
-            headerScale: parseFloat(newHeader.toFixed(2)),
-            lineHeight: parseFloat(newLineHeight.toFixed(2))
-        };
-    });
+    await document.fonts?.ready;
+    const base = pageSettings;
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    const at = (m: number): PageSettings => ({ ...base,
+      fontScale: parseFloat(clamp(base.fontScale * m, 0.6, 2.5).toFixed(3)),
+      verticalGapScale: parseFloat(clamp(base.verticalGapScale * m, 0.2, 2.5).toFixed(3)),
+      headerScale: parseFloat(clamp(base.headerScale * Math.sqrt(m), 0.6, 1.8).toFixed(3)) });
+    const pagesAt = (m: number) => { const c = at(m); flushSync(() => setMeasureSettings(c)); return countPages(hiddenMeasureRef.current, c); };
+    const lo0 = 0.6 / base.fontScale, hi0 = 2.5 / base.fontScale;
+    let best: number | null = null;
+    if (pagesAt(lo0) <= targetPages) {
+      let lo = lo0, hi = hi0;
+      if (pagesAt(hi) <= targetPages) lo = hi;
+      else for (let i = 0; i < 14 && hi - lo > 0.002; i++) { const mid = (lo + hi) / 2; if (pagesAt(mid) <= targetPages) lo = mid; else hi = mid; }
+      best = lo * 0.99; // a hair of room, so a printer's rounding never pushes the last line over
+    }
+    flushSync(() => setMeasureSettings(null));
+    if (best === null) {
+      setPageSettings(at(lo0));
+      setFitNote(`Even at the smallest size this needs more than ${targetPages} page${targetPages > 1 ? 's' : ''}: shorten it or choose ${targetPages + 1}.`);
+    } else {
+      setPageSettings(at(best));
+      setFitNote('');
+    }
   };
 
-  const ContentInner = () => {
-    const baseGap = `${0.5 * pageSettings.verticalGapScale}rem`;
-    const sectionGap = `${1.25 * pageSettings.verticalGapScale}rem`;
-    const headerSize = `${1.5 * pageSettings.headerScale}em`;
-    const subHeaderSize = `${1.0 * pageSettings.headerScale}em`;
-    const titleSize = `${2.0 * pageSettings.headerScale}em`;
+  const contentFor = (s: PageSettings) => {
+    const baseGap = `${0.5 * s.verticalGapScale}rem`;
+    const sectionGap = `${1.25 * s.verticalGapScale}rem`;
+    const headerSize = `${1.5 * s.headerScale}em`;
+    const subHeaderSize = `${1.0 * s.headerScale}em`;
+    const titleSize = `${2.0 * s.headerScale}em`;
 
     return (
       <>
@@ -400,16 +350,9 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
         }
       `}</style>
 
-      {/* Hidden Measure Ref */}
-      <div 
-        className="absolute top-0 left-0 -z-50 opacity-0 pointer-events-none" 
-        style={{ 
-            width: `${printableWidthPx}px`, 
-            fontSize: `${baseFontSizePt}pt`, 
-            lineHeight: pageSettings.lineHeight 
-        }}
-      >
-         <div ref={hiddenMeasureRef}><ContentInner /></div>
+      {/* Hidden copy, laid out in page columns exactly like the preview: counts pages and tries Smart Fit candidates */}
+      <div className="absolute top-0 left-0 -z-50 opacity-0 pointer-events-none overflow-hidden" style={{ width: 0, height: 0 }} aria-hidden="true">
+         <div ref={hiddenMeasureRef} style={columnStyle(measureSettings || pageSettings)}>{contentFor(measureSettings || pageSettings)}</div>
       </div>
 
       <div className="bg-white/80 backdrop-blur-md border-b border-gray-200/50 px-6 py-3 flex items-center justify-between gap-4 z-20 shadow-sm shrink-0 no-print">
@@ -466,6 +409,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
                         </>
                     )}
                  </div>
+                 {fitNote && <span className="text-[11px] text-red-700 italic max-w-xs leading-tight">{fitNote}</span>}
             </div>
             <div className="flex items-center gap-3">
                  <button onClick={() => setShowSettings(!showSettings)} className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-all border ${showSettings ? 'bg-church-50 text-church-800 border-church-200' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}><Settings2 size={14} /><span>Layout</span></button>
@@ -607,26 +551,9 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({ items, setItems, met
                 <div 
                 ref={contentRef}
                 className="print-reset-columns printable-content"
-                style={{
-                    height: `${pageHeightPx}px`, // Use full page height so content fills to bottom padding
-                    columnCount: 'auto',
-                    columnFill: 'auto', 
-                    WebkitColumnFill: 'auto', // Vendor prefix for Safari/Chrome legacy
-                    columnWidth: `${printableWidthPx}px`,
-                    columnGap: `${gapPx + (marginPx * 2)}px`,
-                    /* PREVIEW TYPOGRAPHY: STRICTLY USE POINTS */
-                    fontSize: `${baseFontSizePt}pt`,
-                    lineHeight: pageSettings.lineHeight,
-                    paddingLeft: `${marginPx}px`,
-                    paddingRight: `${marginPx}px`,
-                    paddingTop: `${marginPx}px`,
-                    paddingBottom: `${marginPx}px`,
-                    width: '100%', 
-                    minWidth: '100%',
-                    boxSizing: 'border-box'
-                }}
+                style={{ ...columnStyle(pageSettings), width: '100%', minWidth: '100%' }}
                 >
-                    <ContentInner />
+                    {contentFor(pageSettings)}
                 </div>
             </div>
           </div>
