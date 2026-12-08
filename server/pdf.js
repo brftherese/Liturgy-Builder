@@ -31,6 +31,9 @@ Return only JSON: {"metadata":{"churchName","date","time","celebrant","occasion"
 - metadata.date as YYYY-MM-DD.
 Copy words exactly as they are in the text; never add a title, number, citation or text that is not there. Remove hyphens that split sung syllables (Do-mi-nus -> Dominus). Leave out page headers, footers and the booklet's own page numbers.`;
 
+// A heading set in capitals ("THIRD SUNDAY OF ADVENT") reads as a title in the Details box.
+const SMALL = new Set(['of', 'the', 'and', 'in', 'on', 'for', 'to', 'a', 'de']);
+const titleCase = (v) => (v && v === v.toUpperCase() && /[A-Z]/.test(v) ? v.toLowerCase().replace(/\S+/g, (w, i) => (i && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1))) : v);
 const SLOT = { introit: 'in', gradual: 'gr', alleluia: 'al', tract: 'tr', sequence: 'seq', offertory: 'of', communion: 'co' };
 const squash = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 function parseJson(text) { const s = String(text || ''); const a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a < 0 || b < a) throw new Error('no JSON in the answer'); return JSON.parse(s.slice(a, b + 1)); }
@@ -56,7 +59,7 @@ export function checkStructured(answer, raw) {
   }
   const md = answer?.metadata || {};
   const metadata = Object.fromEntries(Object.entries({
-    churchName: keep(md.churchName), time: keep(md.time), celebrant: keep(md.celebrant), occasion: keep(md.occasion), ordinarySetting: keep(md.ordinarySetting),
+    churchName: titleCase(keep(md.churchName)), time: keep(md.time), celebrant: keep(md.celebrant), occasion: titleCase(keep(md.occasion)), ordinarySetting: keep(md.ordinarySetting),
     date: /^\d{4}-\d{2}-\d{2}$/.test(md.date || '') ? md.date : undefined,
   }).filter(([, v]) => v !== undefined));
   return { items, metadata };

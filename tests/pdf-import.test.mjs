@@ -41,4 +41,5 @@ test('without the AI the headings split the same text, and no hymn number line b
 test('a non-JSON or near-empty answer falls back to the headings', async () => {
   assert.equal((await importPdf(pdf, { generate: async () => 'Sorry, I cannot.' })).source, 'headings');
   assert.equal(checkStructured({ items: [{ title: 'Introit', metadata: { reference: 'Mt 99:1' } }] }, 'Introit Phil 4:4').items[0].metadata.reference, undefined);
+  assert.equal(checkStructured({ items: [], metadata: { occasion: 'THIRD SUNDAY OF ADVENT' } }, 'THIRD SUNDAY OF ADVENT').metadata.occasion, 'Third Sunday of Advent');
 });
