@@ -15,7 +15,7 @@ The jgabc data is used under the terms of that project. GregoBase scores remain 
 
 `GET /api/day?date=YYYY-MM-DD`, `GET /api/feasts?q=...`, `GET /api/propers?date=...`, `POST /api/import-pdf`, `POST /api/translate`, `PUT /api/translations/:id`, and `POST /api/edit` are the supported endpoints. The old open `/api/gemini` proxy no longer exists. AI endpoints use only the server's `gemini-3.5-flash` key and share a 60 requests/hour address limit.
 
-PDF import uses `/usr/bin/pdftotext -layout`. Known headings create items; every non-empty line is retained, with unknown lines shown as `Unplaced from PDF`. Page numbers do not blank text.
+PDF import: `/usr/bin/pdftotext` (reading order, so two-column hymn verses stay whole) extracts the text, and one AI call (`gemini-4-hydrogen-medium` through infinity, job `pdf`) sorts it into items and details; every subtitle, number, citation and text it returns must appear in the PDF text or is dropped (`checkStructured`). Without the AI, known headings split the text and stray lines show as `Unplaced from PDF`. The import replaces the page (Undo restores it) and fills the date, occasion, celebrant and time.
 
 ## Development
 

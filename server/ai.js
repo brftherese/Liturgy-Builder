@@ -9,7 +9,7 @@ import path from 'node:path';
 const BASE = process.env.INFINITY_AI_URL || 'http://127.0.0.1:3015/ai/v1';
 const KEY_FILE = process.env.INFINITY_AI_KEY_FILE || path.join(os.homedir(), 'infinity/data/ai-endpoint-key');
 
-export const MODELS = { translate: 'claude-opus-5-5', edit: 'gemini-4-hydrogen-medium' };
+export const MODELS = { translate: 'claude-opus-5-5', edit: 'gemini-4-hydrogen-medium', pdf: 'gemini-4-hydrogen-medium' };
 
 export async function generate(prompt, { job, system = '', fetchImpl = fetch } = {}) {
   let key;

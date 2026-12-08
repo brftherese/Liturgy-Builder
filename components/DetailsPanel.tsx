@@ -234,7 +234,11 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
         ]);
         saveHistory();
         const enriched = await enrichLiturgyItems(result.items, result.metadata.date || metadata.date);
-        setItems([...items, ...enriched]);
+        // The PDF is the whole program: it takes the place of what is on the page (Undo brings that back), and its
+        // date, occasion, celebrant and time fill the details (2026-12-08: imported items were added after the
+        // empty template, and the details kept today's date).
+        setItems(enriched);
+        setMetadata(prev => ({ ...prev, ...Object.fromEntries(Object.entries(result.metadata || {}).filter(([, v]) => v)) }));
         setImportStatus("Import complete!");
         await new Promise(r => setTimeout(r, 1500));
       } catch (err: any) {
