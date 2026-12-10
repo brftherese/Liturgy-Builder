@@ -21,7 +21,7 @@ app.use(forwardWrites(process.env.PRIMARY_ORIGIN));
 app.get('/api/day',async(req,res)=>{try{res.json(await dayFor(req.query.date||new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver'}).format(new Date())))}catch(e){res.status(400).json({error:e.message})}});
 app.get('/api/feasts',async(req,res)=>{try{res.json(await searchFeasts(req.query.q||''))}catch(e){res.status(400).json({error:e.message})}});
 app.get('/api/propers',h.propers); app.get('/api/masses',(req,res)=>res.json(otherMasses())); app.get('/api/ibreviary',async(req,res)=>{try{res.json(await ibreviaryFor(req.query.date,req.query.lang||'en'))}catch(e){res.status(400).json({error:e.message})}});
-app.post('/api/translate',h.translate); app.put('/api/translations/:id',h.putTranslation); app.post('/api/import-pdf',h.pdf); app.post('/api/edit',h.edit);
+app.post('/api/translate',h.translate); app.get('/api/translations/:id',h.getTranslation); app.put('/api/translations/:id',h.putTranslation); app.post('/api/import-pdf',h.pdf); app.post('/api/edit',h.edit);
 // The page itself is never cached: the NUC replica's files all carry a 1970 date, so a browser asking "changed since?"
 // was always told no and kept running an old build (2026-12-06). Built scripts have new names each build: cached a year.
 const fresh=(res)=>res.set('Cache-Control','no-store');

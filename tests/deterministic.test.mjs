@@ -56,3 +56,14 @@ test('translation chain prefers stored text and uses AI only after a mismatch', 
   const ai = await translateChain({latin:'not a psalm match',citation:'Ps 1: 1'}, {generate:async()=> 'AI result'});
   assert.equal(ai.text, 'AI result'); assert.equal(ai.status, 'unreviewed');
 });
+
+test('GET /api/translations/:id reads a stored translation and never makes one', async () => {
+  const { routeHandlers } = await import('../server/routes.js');
+  const { readTranslations } = await import('../server/liturgy-data.js');
+  const h = routeHandlers({ allowAI: () => true, ip: () => 'test', generate: async () => { throw new Error('must not call AI'); } });
+  const answer = (id) => new Promise((resolve) => { const res = { code: 200, status(c) { this.code = c; return this; }, json(body) { resolve({ code: this.code, body }); } }; h.getTranslation({ params: { id } }, res); });
+  const missing = await answer('no-such-chant-id');
+  assert.equal(missing.code, 404);
+  const [id, saved] = Object.entries(readTranslations())[0] || [];
+  if (id) assert.deepEqual((await answer(id)).body, { id, ...saved });
+});
