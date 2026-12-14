@@ -39,6 +39,9 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
 
   useEffect(() => { fetchOtherMasses().then(setOtherMasses).catch(() => setOtherMasses([])); }, []);
   useEffect(() => { setPropersInfo(null); }, [metadata.date]);
+  // The date the occasion was written for (by him or by Auto-populate). Auto-populate on another date writes that day's
+  // title (2026-12-14, the owner: "the auto populate doesn't get the correct occasion/feast title when the date is changed").
+  const occasionDate = useRef<string | null>(null);
   useEffect(() => { if (!metadata.date) return; fetch(`/api/day?date=${encodeURIComponent(metadata.date)}`).then(r => r.ok ? r.json() : null).then(setDayInfo).catch(() => setDayInfo(null)); }, [metadata.date]);
 
 
@@ -105,6 +108,11 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
       setItems(newItems);
       setPropersInfo(result);
       setMassChoice({ mass, use, choose: {} });
+      const title = (result.celebrations || []).find((c: any) => c.use === result.use)?.label || result.celebration;
+      if (title && (!occasion.trim() || occasionDate.current !== date || use || mass)) {
+        setMetadata(prev => ({ ...prev, occasion: title }));
+        occasionDate.current = date;
+      }
       await fillTranslations(newItems);
     } catch (e: any) {
       console.error(e);
@@ -163,6 +171,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
         if (result.feasts.length === 1) {
             const feast = result.feasts[0];
             setMetadata(prev => ({ ...prev, occasion: feast }));
+            occasionDate.current = metadata.date;
             await generatePropers(metadata.date, feast, suggestedSetting);
         } else {
             setFeastOptions(result.feasts.map(f => ({ title: f })));
@@ -187,6 +196,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
         if (result.matches.length === 1) {
             const match = result.matches[0];
             setMetadata(prev => ({ ...prev, occasion: match.feast, date: match.date }));
+            occasionDate.current = match.date;
         } else {
             setFeastOptions(result.matches.map(m => ({ title: m.feast, date: m.date })));
             setShowFeastModal(true);
@@ -206,6 +216,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
   const handleSelectFeast = async (feastOption: {title: string, date?: string}) => {
     const targetDate = feastOption.date || metadata.date;
     setMetadata(prev => ({ ...prev, occasion: feastOption.title, date: targetDate }));
+    occasionDate.current = targetDate;
     setShowFeastModal(false);
     if (targetDate) {
         await generatePropers(targetDate, feastOption.title);
@@ -239,6 +250,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
         // empty template, and the details kept today's date).
         setItems(enriched);
         setMetadata(prev => ({ ...prev, ...Object.fromEntries(Object.entries(result.metadata || {}).filter(([, v]) => v)) }));
+        if (result.metadata?.occasion) occasionDate.current = result.metadata.date || metadata.date;
         setImportStatus("Import complete!");
         await new Promise(r => setTimeout(r, 1500));
       } catch (err: any) {
@@ -336,7 +348,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
                   <div>
                     <label className="block text-[10px] uppercase tracking-wide font-bold text-stone-500 mb-0.5">Occasion / Feast</label>
                     <div className="relative flex items-center">
-                        <input type="text" placeholder="e.g. 3rd Sunday of Advent" value={metadata.occasion} onChange={(e) => setMetadata({...metadata, occasion: e.target.value})} className="w-full border border-stone-300 rounded-l px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-church-500" />
+                        <input type="text" placeholder="e.g. 3rd Sunday of Advent" value={metadata.occasion} onChange={(e) => { occasionDate.current = metadata.date; setMetadata({...metadata, occasion: e.target.value}); }} className="w-full border border-stone-300 rounded-l px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-church-500" />
                          <button onClick={handleFeastLookup} disabled={isLookingUp === 'date'} className="bg-stone-100 border border-l-0 border-stone-300 text-stone-600 px-2 py-1.5 rounded-r hover:bg-stone-200 transition-colors flex items-center justify-center">
                             {isLookingUp === 'date' ? <Loader2 size={14} className="animate-spin"/> : <Search size={14} />}
                         </button>
