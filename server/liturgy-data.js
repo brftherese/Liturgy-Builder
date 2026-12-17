@@ -124,7 +124,8 @@ function gabcText(score, title = '') {
   let out = ''; let last = 0;
   for (const match of body.matchAll(/([^()]*)\(([^)]*)\)/g)) { out += match[1]; last = match.index + match[0].length; }
   out += body.slice(last);
-  const text = out.replace(/<[^>]+>/g, '').replace(/\\[A-Za-z]+/g, '').replace(/[{}]/g, '').replace(/\b(?:ij|iij)\b/g, '').replace(/E\s*u\s*o\s*u\s*a\s*e/gi, '').replace(/\s*\*\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*\|\s*/g, '\n').replace(/\b([A-ZÆŒ])([A-ZÆŒ]+)(?=[a-zæœàáâäèéêëìíîïòóôöùúûü])/g, (_, first, rest) => first + rest.toLowerCase()).replace(/\bV\/(?:\.|\s*\.)?/g, '℣.').replace(/℣\.\.+/g, '℣.').replace(/\.\s+\.\s+℣\./g, '. ℣.').replace(/^([A-ZÆŒÁÉÍÓÚÀÈÌÒÙÜ]+)(?=[\s,:;.])/, word => word[0] + word.slice(1).toLocaleLowerCase()).replace(/[.!?]$/, '');
+  // A run of ~ in the text is spacing in the score, not words (Christmas Vigil Communio: "Revelábitur ~~~~~~~ ~~~ glória", 2026-12-17).
+  const text = out.replace(/~+/g, '').replace(/<[^>]+>/g, '').replace(/\\[A-Za-z]+/g, '').replace(/[{}]/g, '').replace(/\b(?:ij|iij)\b/g, '').replace(/E\s*u\s*o\s*u\s*a\s*e/gi, '').replace(/\s*\*\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*\|\s*/g, '\n').replace(/\b([A-ZÆŒ])([A-ZÆŒ]+)(?=[a-zæœàáâäèéêëìíîïòóôöùúûü])/g, (_, first, rest) => first + rest.toLowerCase()).replace(/\bV\/(?:\.|\s*\.)?/g, '℣.').replace(/℣\.\.+/g, '℣.').replace(/\.\s+\.\s+℣\./g, '. ℣.').replace(/^([A-ZÆŒÁÉÍÓÚÀÈÌÒÙÜ]+)(?=[\s,:;.])/, word => word[0] + word.slice(1).toLocaleLowerCase()).replace(/[.!?]$/, '');
   return ANTIPHONS.has(title) ? firstVerseOnly(text) : text;
 }
 function citation(score) { return String(score?.gabc || '').match(/^commentary:\s*([^\n;]+)/im)?.[1]?.trim() || ''; }

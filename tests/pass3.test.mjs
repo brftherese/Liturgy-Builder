@@ -44,3 +44,8 @@ test('ordinary order includes all required parts and only uses full fixed text f
 test('GABC keeps punctuation while removing chant notation and repeat endings', () => {
   assert.equal(gabcText({gabc:'(c4) Gaudéte in Dómino: semper, íterum dico (d) gaudéte. ij E u o u a e'}),'Gaudéte in Dómino: semper, íterum dico gaudéte');
 });
+
+test('spacing tildes in a score are not words (Christmas Vigil Communio, 2026-12-17)', () => {
+  assert.equal(gabcText({ gabc: '(c4) RE(dfe)ve(f)lá(fhg)bi(g)tur(f) ~~~~~~~*~~~(;) gló(d)ri(gf)a(f) Dó(gh)mi(g)ni :(f) (:)' }), 'Revelábitur glória Dómini :');
+  assert.equal(gabcText({ gabc: '(c4) Al(f)le(g)lú(h)ia.(g) .~~(;) V/.(::) Lau(f)dem(g)' }), 'Allelúia. ℣. Laudem');
+});
