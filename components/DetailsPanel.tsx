@@ -32,7 +32,9 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
   // (use: a celebration of the day or a Mass by name; mass: one of a feast's several Masses) and the chants chosen.
   const [propersInfo, setPropersInfo] = useState<any>(null);
   const [otherMasses, setOtherMasses] = useState<any[]>([]);
-  const [massChoice, setMassChoice] = useState<{ mass: string; use: string; choose: Record<string, string> }>({ mass: '', use: '', choose: {} });
+  const [massChoice, setMassChoice] = useState<{ mass: string; use: string; choose: Record<string, string>; date?: string }>({ mass: '', use: '', choose: {} });
+  // A choice belongs to its date: Dec 24's evening Mass (use 'eve') carried to Dec 25 asked for an eve of Dec 25 (2026-12-17).
+  const sameDay = (key: 'mass' | 'use') => massChoice.date === metadata.date ? massChoice[key] : '';
   const [busySlot, setBusySlot] = useState<string | null>(null);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -107,7 +109,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
       });
       setItems(newItems);
       setPropersInfo(result);
-      setMassChoice({ mass, use, choose: {} });
+      setMassChoice({ mass, use, choose: {}, date });
       const title = (result.celebrations || []).find((c: any) => c.use === result.use)?.label || result.celebration;
       if (title && (!occasion.trim() || occasionDate.current !== date || use || mass)) {
         setMetadata(prev => ({ ...prev, occasion: title }));
@@ -128,7 +130,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
     const choose = { ...massChoice.choose, [slot]: id };
     setBusySlot(slot);
     try {
-      const result = await fetchPropers(metadata.date, { setting: metadata.ordinarySetting, mass: massChoice.mass, use: massChoice.use, choose });
+      const result = await fetchPropers(metadata.date, { setting: metadata.ordinarySetting, mass: sameDay('mass'), use: sameDay('use'), choose });
       const p = (result.items || []).find((x: any) => x.type === 'proper' && x.slot === slot);
       if (!p) return;
       saveHistory();
@@ -149,14 +151,14 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
   };
 
   // Another Mass (an optional memorial, a Common, a votive or ritual Mass): the propers are built afresh.
-  const chooseUse = (use: string) => { if (metadata.date) generatePropers(metadata.date, metadata.occasion, metadata.ordinarySetting, massChoice.mass, use); };
+  const chooseUse = (use: string) => { if (metadata.date) generatePropers(metadata.date, metadata.occasion, metadata.ordinarySetting, sameDay('mass'), use); };
 
   const handleAutoPopulate = () => {
     if (!metadata.date) return;
     generatePropers(metadata.date, metadata.occasion);
   };
 
-  const chooseMass = (mass: string) => { setMassOptions([]); if (metadata.date) generatePropers(metadata.date, metadata.occasion, metadata.ordinarySetting, mass, massChoice.use); };
+  const chooseMass = (mass: string) => { setMassOptions([]); if (metadata.date) generatePropers(metadata.date, metadata.occasion, metadata.ordinarySetting, mass, sameDay('use')); };
 
   const handleDateLookup = async () => {
     if (!metadata.date) return;
