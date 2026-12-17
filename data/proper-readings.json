@@ -1,0 +1,467 @@
+{
+  "_source": "Lectionary for Mass (USA), read from Fr. Francis's Verbum library by scripts/proper-readings-from-verbum.mjs. Keyed by romcal id (\":vigil\" for the Vigil Mass); readings that follow the Sunday cycle are under A, B and C.",
+  "mary_mother_of_god": {
+    "firstReading": {
+      "citation": "Nm 6:22-27",
+      "commentary": "They shall invoke my name upon the Israelites, and I will bless them."
+    },
+    "secondReading": {
+      "citation": "Gal 4:4-7",
+      "commentary": "God sent his Son, born of a woman."
+    },
+    "gospel": {
+      "citation": "Lk 2:16-21",
+      "commentary": "They found Mary and Joseph and the infant. When the eight days were completed, he was named Jesus. +"
+    }
+  },
+  "epiphany_of_the_lord": {
+    "firstReading": {
+      "citation": "Is 60:1-6",
+      "commentary": "The glory of the Lord shines upon you."
+    },
+    "secondReading": {
+      "citation": "Eph 3:2-3a, 5-6",
+      "commentary": "Now it has been revealed that the Gentiles are coheirs of the promise."
+    },
+    "gospel": {
+      "citation": "Mt 2:1-12",
+      "commentary": "We saw his star at its rising and have come to do him homage. +"
+    }
+  },
+  "baptism_of_the_lord": {
+    "B": {
+      "firstReading": {
+        "citation": "Is 55:1-11",
+        "commentary": "Come to the waters: listen, that you may have life."
+      },
+      "secondReading": {
+        "citation": "1 Jn 5:1-9",
+        "commentary": "The Spirit and the water and the blood."
+      },
+      "gospel": {
+        "citation": "Mk 1:7-11",
+        "commentary": "You are my beloved Son, with you I am well pleased. +"
+      }
+    },
+    "C": {
+      "firstReading": {
+        "citation": "Is 40:1-5, 9-11",
+        "commentary": "The glory of the Lord shall be revealed and all people shall see it."
+      },
+      "secondReading": {
+        "citation": "Ti 2:11-14; 3:4-7",
+        "commentary": "Jesus Christ saved us through the bath of rebirth and renewal by the Holy Spirit."
+      },
+      "gospel": {
+        "citation": "Lk 3:15-16, 21-22",
+        "commentary": "When Jesus had been baptized and was praying, heaven was opened. +"
+      }
+    },
+    "A": {
+      "firstReading": {
+        "citation": "Is 42:1-4, 6-7",
+        "commentary": "Behold my servant with whom I am well pleased."
+      },
+      "secondReading": {
+        "citation": "Acts 10:34-38",
+        "commentary": "God anointed him with the Holy Spirit."
+      },
+      "gospel": {
+        "citation": "Mt 3:13-17",
+        "commentary": "A After Jesus was baptized, he saw the Spirit of God coming upon him. +"
+      }
+    }
+  },
+  "conversion_of_saint_paul_the_apostle": {
+    "firstReading": {
+      "citation": "Acts 22:3-16",
+      "commentary": "first option Get up and have yourself baptized and your sins washed away, calling upon the name of Jesus."
+    },
+    "gospel": {
+      "citation": "Mk 16:15-18",
+      "commentary": "Go out to all the world and tell the Good News. +"
+    }
+  },
+  "presentation_of_the_lord": {
+    "firstReading": {
+      "citation": "Mal 3:1-4",
+      "commentary": "There will come to the temple the Lord whom you seek."
+    },
+    "secondReading": {
+      "citation": "Heb 2:14-18",
+      "commentary": "He had to become like his brothers and sisters in every way."
+    },
+    "gospel": {
+      "citation": "Lk 2:22-40",
+      "commentary": "long form My eyes have seen your salvation. +"
+    }
+  },
+  "chair_of_saint_peter_the_apostle": {
+    "firstReading": {
+      "citation": "1 Pt 5:1-4",
+      "commentary": "As a fellow presbyter and witness to the sufferings of Christ."
+    },
+    "gospel": {
+      "citation": "Mt 16:13-19",
+      "commentary": "You are Peter. I will give you the keys to the Kingdom of heaven. +"
+    }
+  },
+  "joseph_spouse_of_mary": {
+    "firstReading": {
+      "citation": "2 Sm 7:4-5a, 12-14a, 16",
+      "commentary": "The Lord God will give him the throne of David, his father. ( Luke 1:32 )"
+    },
+    "secondReading": {
+      "citation": "Rom 4:13, 16-18, 22",
+      "commentary": "Abraham believed, hoping against hope."
+    },
+    "gospel": {
+      "citation": "Mt 1:16, 18-21, 24a",
+      "commentary": "first option Joseph did as the angel of the Lord had commanded him. +"
+    }
+  },
+  "annunciation_of_the_lord": {
+    "firstReading": {
+      "citation": "Is 7:10-14; 8:10",
+      "commentary": "Behold, the virgin shall conceive."
+    },
+    "secondReading": {
+      "citation": "Heb 10:4-10",
+      "commentary": "As is written of me in the scroll, behold, I come to do your will, O God."
+    },
+    "gospel": {
+      "citation": "Lk 1:26-38",
+      "commentary": "Behold, you will conceive in your womb and bear a son. +"
+    }
+  },
+  "philip_and_james_apostles": {
+    "firstReading": {
+      "citation": "1 Cor 15:1-8",
+      "commentary": "After that he appeared to James, then to all the Apostles."
+    },
+    "gospel": {
+      "citation": "Jn 14:6-14",
+      "commentary": "Have I been with you so long and you still do not know me? +"
+    }
+  },
+  "matthias_apostle": {
+    "firstReading": {
+      "citation": "Acts 1:15-17, 20-26",
+      "commentary": "The lot fell upon Matthias, and he was counted with the Eleven Apostles."
+    },
+    "gospel": {
+      "citation": "Jn 15:9-17",
+      "commentary": "It was not you who chose me, but I who chose you. +"
+    }
+  },
+  "visitation_of_mary": {
+    "firstReading": {
+      "citation": "Zep 3:14-18a",
+      "commentary": "first option The King of Israel, the Lord, is in your midst."
+    },
+    "gospel": {
+      "citation": "Lk 1:39-56",
+      "commentary": "And how does this happen to me, that the mother of my Lord should come to me? +"
+    }
+  },
+  "nativity_of_john_the_baptist": {
+    "firstReading": {
+      "citation": "Is 49:1-6",
+      "commentary": "I will make you a light to the nations."
+    },
+    "secondReading": {
+      "citation": "Acts 13:22-26",
+      "commentary": "John heralded his coming by proclaiming a baptism of repentance."
+    },
+    "gospel": {
+      "citation": "Lk 1:57-66, 80",
+      "commentary": "John is his name. +"
+    }
+  },
+  "peter_and_paul_apostles": {
+    "firstReading": {
+      "citation": "Acts 12:1-11",
+      "commentary": "Now I know for certain that the Lord rescued me from the hand of Herod."
+    },
+    "secondReading": {
+      "citation": "2 Tm 4:6-8, 17-18",
+      "commentary": "From now on the crown of righteousness awaits me."
+    },
+    "gospel": {
+      "citation": "Mt 16:13-19",
+      "commentary": "You are Peter, and I will give you the keys to the Kingdom of heaven. +"
+    }
+  },
+  "thomas_apostle": {
+    "firstReading": {
+      "citation": "Eph 2:19-22",
+      "commentary": "Built upon the foundation of the Apostles."
+    },
+    "gospel": {
+      "citation": "Jn 20:24-29",
+      "commentary": "My Lord and my God! +"
+    }
+  },
+  "mary_magdalene": {
+    "firstReading": {
+      "citation": "Sg 3:1-4b",
+      "commentary": "first option I have found him whom my heart loves."
+    },
+    "gospel": {
+      "citation": "Jn 20:1-2, 11-18",
+      "commentary": "Woman, why are you weeping? Whom are you looking for? +"
+    }
+  },
+  "transfiguration_of_the_lord": {
+    "B": {
+      "firstReading": {
+        "citation": "Dn 7:9-10, 13-14",
+        "commentary": "His clothing was snow bright."
+      },
+      "secondReading": {
+        "citation": "2 Pt 1:16-19",
+        "commentary": "We ourselves heard this voice come from heaven."
+      },
+      "gospel": {
+        "citation": "Mk 9:2-10",
+        "commentary": "(B) This is my beloved Son. +"
+      }
+    },
+    "C": {
+      "firstReading": {
+        "citation": "Dn 7:9-10, 13-14",
+        "commentary": "His clothing was snow bright."
+      },
+      "secondReading": {
+        "citation": "2 Pt 1:16-19",
+        "commentary": "We ourselves heard this voice come from heaven."
+      },
+      "gospel": {
+        "citation": "Lk 9:28b-36",
+        "commentary": "(C) While Jesus was praying his face changed in appearance. +"
+      }
+    },
+    "A": {
+      "firstReading": {
+        "citation": "Dn 7:9-10, 13-14",
+        "commentary": "His clothing was snow bright."
+      },
+      "secondReading": {
+        "citation": "2 Pt 1:16-19",
+        "commentary": "We ourselves heard this voice come from heaven."
+      },
+      "gospel": {
+        "citation": "Mt 17:1-9",
+        "commentary": "(A) His face shone like the sun. +"
+      }
+    }
+  },
+  "lawrence_of_rome_deacon": {
+    "firstReading": {
+      "citation": "2 Cor 9:6-10",
+      "commentary": "God loves a cheerful giver."
+    },
+    "gospel": {
+      "citation": "Jn 12:24-26",
+      "commentary": "The Father will honor whoever serves me. +"
+    }
+  },
+  "assumption_of_the_blessed_virgin_mary": {
+    "firstReading": {
+      "citation": "Rv 11:19a; 12:1-6a, 10ab",
+      "commentary": "A woman clothed with the sun, with the moon beneath her feet."
+    },
+    "secondReading": {
+      "citation": "1 Cor 15:20-27",
+      "commentary": "Christ, the firstfruits; then those who belong to him."
+    },
+    "gospel": {
+      "citation": "Lk 1:39-56",
+      "commentary": "The Almighty has done great things for me; he has raised up the lowly. +"
+    }
+  },
+  "bartholomew_apostle": {
+    "firstReading": {
+      "citation": "Rv 21:9b-14",
+      "commentary": "On the foundation of the city were inscribed the names of the twelve Apostles of the Lamb."
+    },
+    "gospel": {
+      "citation": "Jn 1:45-51",
+      "commentary": "Here is a true child of Israel. There is no duplicity in him. +"
+    }
+  },
+  "nativity_of_the_blessed_virgin_mary": {
+    "firstReading": {
+      "citation": "Mi 5:1-4a",
+      "commentary": "first option The time when she who is to give birth has borne."
+    },
+    "gospel": {
+      "citation": "Mt 1:1-16, 18-23",
+      "commentary": "long form For it is through the Holy Spirit that this child has been conceived in her. +"
+    }
+  },
+  "exaltation_of_the_holy_cross": {
+    "firstReading": {
+      "citation": "Nm 21:4b-9",
+      "commentary": "Whenever anyone who had been bitten by a serpent looked at the bronze serpent, he lived."
+    },
+    "secondReading": {
+      "citation": "Phil 2:6-11",
+      "commentary": "He humbled himself; because of this God greatly exalted him."
+    },
+    "gospel": {
+      "citation": "Jn 3:13-17",
+      "commentary": "So the Son of Man must be lifted up. +"
+    }
+  },
+  "matthew_apostle": {
+    "firstReading": {
+      "citation": "Eph 4:1-7, 11-13",
+      "commentary": "He gave some as Apostles, others as evangelists."
+    },
+    "gospel": {
+      "citation": "Mt 9:9-13",
+      "commentary": "Follow me. And he got up and followed him. +"
+    }
+  },
+  "michael_gabriel_and_raphael_archangels": {
+    "firstReading": {
+      "citation": "Dn 7:9-10, 13-14",
+      "commentary": "first option Thousands upon thousands were ministering to him."
+    },
+    "gospel": {
+      "citation": "Jn 1:47-51",
+      "commentary": "You will see the sky opened and the angels of God ascending and descending on the Son of Man. +"
+    }
+  },
+  "luke_evangelist": {
+    "firstReading": {
+      "citation": "2 Tm 4:10-17b",
+      "commentary": "Luke is the only one with me."
+    },
+    "gospel": {
+      "citation": "Lk 10:1-9",
+      "commentary": "The harvest is abundant but the laborers are few. +"
+    }
+  },
+  "simon_and_jude_apostles": {
+    "firstReading": {
+      "citation": "Eph 2:19-22",
+      "commentary": "Built upon the foundation of the Apostles."
+    },
+    "gospel": {
+      "citation": "Lk 6:12-16",
+      "commentary": "From them Jesus chose Twelve, whom he also named Apostles. +"
+    }
+  },
+  "all_saints": {
+    "firstReading": {
+      "citation": "Rv 7:2-4, 9-14",
+      "commentary": "I had a vision of a great multitude, which no one could count, from every nation, race, people and tongue."
+    },
+    "secondReading": {
+      "citation": "1 Jn 3:1-3",
+      "commentary": "We shall see God as he is."
+    },
+    "gospel": {
+      "citation": "Mt 5:1-12a",
+      "commentary": "Rejoice and be glad, for your reward will be great in heaven. +"
+    }
+  },
+  "andrew_apostle": {
+    "firstReading": {
+      "citation": "Rom 10:9-18",
+      "commentary": "Thus faith comes from what is heard, and what is heard comes through the word of Christ."
+    },
+    "gospel": {
+      "citation": "Mt 4:18-22",
+      "commentary": "Immediately they left their nets and followed him. +"
+    }
+  },
+  "immaculate_conception_of_the_blessed_virgin_mary": {
+    "firstReading": {
+      "citation": "Gn 3:9-15, 20",
+      "commentary": "I will put enmity between your offspring and hers."
+    },
+    "secondReading": {
+      "citation": "Eph 1:3-6, 11-12",
+      "commentary": "He chose us in Christ before the foundation of the world."
+    },
+    "gospel": {
+      "citation": "Lk 1:26-38",
+      "commentary": "Hail, full of grace! The Lord is with you. +"
+    }
+  },
+  "our_lady_of_guadalupe": {
+    "firstReading": {
+      "citation": "Zec 2:14-17",
+      "commentary": "first option Rejoice, O daughter Zion! See, I am coming."
+    },
+    "gospel": {
+      "citation": "Lk 1:26-38",
+      "commentary": "first option Behold, you will conceive in your womb and bear a son. +"
+    }
+  },
+  "john_apostle": {
+    "firstReading": {
+      "citation": "1 Jn 1:1-4",
+      "commentary": "What we have seen and heard we proclaim now to you."
+    },
+    "gospel": {
+      "citation": "Jn 20:1a and 2-8",
+      "commentary": "The other disciple ran faster than Peter and arrived at the tomb first. +"
+    }
+  },
+  "holy_innocents_martyrs": {
+    "firstReading": {
+      "citation": "1 Jn 1:5-2:2",
+      "commentary": "The Blood of his Son Jesus Christ cleanses us from all sin."
+    },
+    "gospel": {
+      "citation": "Mt 2:13-18",
+      "commentary": "He ordered the massacre of all boys in Bethlehem. +"
+    }
+  },
+  "nativity_of_john_the_baptist:vigil": {
+    "firstReading": {
+      "citation": "Jer 1:4-10",
+      "commentary": "Before I formed you in the womb I knew you."
+    },
+    "secondReading": {
+      "citation": "1 Pt 1:8-12",
+      "commentary": "The prophets who prophesied about the grace that was to be yours searched and investigated it."
+    },
+    "gospel": {
+      "citation": "Lk 1:5-17",
+      "commentary": "Your wife Elizabeth will bear you a son and you shall name him John. +"
+    }
+  },
+  "peter_and_paul_apostles:vigil": {
+    "firstReading": {
+      "citation": "Acts 3:1-10",
+      "commentary": "What I do have I give you: in the name of Jesus, rise and walk."
+    },
+    "secondReading": {
+      "citation": "Gal 1:11-20",
+      "commentary": "From my mother’s womb, God set me apart."
+    },
+    "gospel": {
+      "citation": "Jn 21:15-19",
+      "commentary": "Feed my lambs, feed my sheep. +"
+    }
+  },
+  "assumption_of_the_blessed_virgin_mary:vigil": {
+    "firstReading": {
+      "citation": "1 Chr 15:3-4, 15-16; 16:1-2",
+      "commentary": "They brought in the ark of God and set it within the tent which David had pitched for it."
+    },
+    "secondReading": {
+      "citation": "1 Cor 15:54b-57",
+      "commentary": "God gave us victory through Jesus Christ."
+    },
+    "gospel": {
+      "citation": "Lk 11:27-28",
+      "commentary": "Blessed is the womb that carried you! +"
+    }
+  }
+}

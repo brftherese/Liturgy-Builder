@@ -18,4 +18,9 @@ export async function massReadings(date){if(!/^\d{4}-\d\d-\d\d$/.test(date))thro
 // Night's whatever Mass was chosen (2026-12-17: the Vigil's chants came with Is 9 and Lk 2). They are the same every
 // year (Lectionary 13-16), so they are kept here as data, not fetched.
 const christmas=JSON.parse(fsSync.readFileSync(path.join(ROOT,'data/christmas-readings.json'),'utf8'));
-export function christmasReadings(mass){const r=christmas[mass];if(!r)throw new Error('Christmas Mass must be vigil, night, dawn or day.');return r;}
+// The feasts and solemnities whose readings are their own, and the Vigil Masses, from his Verbum Lectionary
+// (scripts/proper-readings-from-verbum.mjs): the daily source follows Italy's calendar and gives the Sunday when the
+// Assumption falls on one (2027-08-15), and it has no Vigil Masses. Keyed by romcal id; Christmas's four Masses apart.
+let proper={};try{proper=JSON.parse(fsSync.readFileSync(path.join(ROOT,'data/proper-readings.json'),'utf8'));}catch{}
+export function properReadings(id,mass='',cycle=''){if(id==='nativity_of_the_lord'&&christmas[mass])return christmas[mass];const r=proper[mass==='vigil'?`${id}:vigil`:id];if(!r)return null;return r.firstReading?r:(r[String(cycle).slice(-1)]||null);}
+

@@ -1,5 +1,5 @@
 import { dayFor, propersFor, eveOf, celebrationsOn, readTranslations, saveTranslation } from './liturgy-data.js';
-import { massReadings, christmasReadings } from './readings.js';
+import { massReadings, properReadings } from './readings.js';
 import { ibreviaryFor } from './ibreviary.js';
 import { importPdf } from './pdf.js';
 import { applyEditOperations } from './edit.js';
@@ -20,8 +20,9 @@ export function routeHandlers({allowAI, ip, generate}) {
       const day = eve ? eve.next : date, mass = eve ? eve.mass : String(req.query.mass||''), use = eve ? '' : asked;
       const cal=await dayFor(day); if (cal.massChoiceRequired && !mass) return res.json({ date, massChoiceRequired:true, massOptions:cal.massOptions });
       const result=await propersFor(day,mass,choose,use); let la,en; const christmas=(/-12-25$/.test(day) && ['vigil','night','dawn','day'].includes(mass)) ? mass : '';
-      // A Christmas Mass has its own readings (Lectionary 13-16).
-      let readings; if (christmas) { en=christmasReadings(christmas); readings={source:'Lectionary for Mass, nos. 13-16',english:en}; }
+      // A Christmas Mass, a Vigil Mass, or a feast with readings of its own: the Lectionary's (his Verbum copy).
+      let readings; const own=properReadings(use || cal.calendar?.celebration, christmas || mass, result.cycle);
+      if (own) { en=own; readings={source:'Lectionary for Mass (Verbum)',english:en}; }
       if (!readings) { try { [la,en]=await Promise.all([ibreviaryFor(day,'la'),ibreviaryFor(day,'en')]); } catch {}; }
       if (readings) {} else if(la?.firstReading?.commentary||en?.firstReading?.commentary||la?.firstReading?.body||en?.firstReading?.body) readings={source:'iBreviary',latin:la,english:en}; else if (eve) { try { readings=await massReadings(day); } catch { readings=null; } } else readings=await massReadings(day);
       result.readings=readings; result.items=mergeMassOrder(result.items, en || readings, cal.rubrics, req.query.setting || req.query.ordinarySetting || ''); if(/dead|funeral|requiem/i.test(String(req.query.occasion||''))) result.massForTheDead=massForTheDeadOptions();
@@ -44,7 +45,7 @@ export function routeHandlers({allowAI, ip, generate}) {
     if (isChant && result.source === 'ai') await saveTranslation(hash, result);
     return { id, ...stored, source: result.source };
   };
-  const translate = async (req,res) => { try { const {id,latin,citation}=req.body||{}; if(!id||!latin)return res.status(400).json({error:'id and latin are required'}); res.json(await translateOne(id, latin, citation, req)); } catch(e){res.status(e.status||500).json({error:e.message||'Translation failed.'});} };
+  const translate = async (req,res) => { try { const {id,latin,citation}=req.body||{}; if(!id||!latin)return res.status(400).json({error:'id and latin are required'}); res.json(await translateOne(id, latin, citation, req)); } catch(e){console.error(`[translate] ${req.body?.id}: ${e.message}`);res.status(e.status||500).json({error:e.message||'Translation failed.'});} };
   const putTranslation = async (req,res) => { try { if(!allowAI(ip(req)))return res.status(429).json({error:'Too many requests; try again in an hour.'}); const origin=req.headers.origin; if(!origin||!['https://liturgy.saintignatius.us','http://localhost:3000','http://localhost:5173','http://localhost:13745'].includes(origin))return res.status(403).json({error:'Translations require the site Origin.'}); const value=String(req.body?.text||''); if(!value)return res.status(400).json({error:'text is required'}); if(value.length>20000)return res.status(413).json({error:'text is too long'}); const old=readTranslations()[req.params.id]; if(old) await (await import('node:fs/promises')).appendFile(new URL('../data/translations-history.jsonl',import.meta.url),JSON.stringify({id:req.params.id,previous:old,at:new Date().toISOString()})+'\n'); res.json({id:req.params.id,...await saveTranslation(req.params.id,req.body)}); }catch(e){res.status(500).json({error:e.message});} };
   // Read one chant's stored English without making one: infinity's graduale_propers (the homily chat) reads
   // here first, so the chat and the worship aid share one set of translations (the owner, 2026-12-10).

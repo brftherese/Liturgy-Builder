@@ -96,6 +96,10 @@ export function properKey(day, date) {
   throw new Error(`No Gradual proper mapping for ${date}: ${day.name || day.id}.`);
 }
 
+// A solemnity of the saints with its own Vigil Mass in the Ordo Cantus Missae (John the Baptist, Peter and Paul, the
+// Assumption): offered on its eve, not as a choice on the day itself.
+const saintVigil = (day, date) => String(day?.rank).toUpperCase() === 'SOLEMNITY' && ocm.masses[`saint-${String(date).slice(5)}-vigil`] ? `saint-${String(date).slice(5)}-vigil` : '';
+
 function massOptionsFor(day, date) {
   const id = day.id || day.celebration;
   if (id === 'nativity_of_the_lord') return [{ mass: 'vigil', label: 'Vigil Mass' }, { mass: 'night', label: 'Mass during the Night' }, { mass: 'dawn', label: 'Mass at Dawn' }, { mass: 'day', label: 'Mass during the Day' }];
@@ -171,7 +175,7 @@ const HIGH = new Set(['SUNDAY', 'SOLEMNITY']);
 export async function eveOf(date) {
   const today = (await calendar(date))[0], next = plusDay(date), tomorrow = (await calendar(next))[0];
   if (!tomorrow || !HIGH.has(String(tomorrow.rank).toUpperCase()) || HIGH.has(String(today?.rank).toUpperCase())) return null;
-  const vigil = massOptionsFor(tomorrow, next).some((m) => m.mass === 'vigil');
+  const vigil = massOptionsFor(tomorrow, next).some((m) => m.mass === 'vigil') || !!saintVigil(tomorrow, next);
   return { next, mass: vigil ? 'vigil' : '', rank: rank(tomorrow.rank), label: `${cleanName(dayName(tomorrow.id, tomorrow.name))}${vigil ? ': Vigil Mass' : ''} (evening)` };
 }
 /** The Masses offered on a date (the Chants chooser's list). */
@@ -194,6 +198,8 @@ export async function propersFor(date, mass = '', choose = '', use = '') {
   if (use && ocm.masses[use]) {
     // A votive, ritual, funeral or common Mass chosen by name.
     massKey = use; layers.push(ocmLayer(ocm, use));
+  } else if (celebration === day && mass === 'vigil' && saintVigil(day, date)) {
+    massKey = saintVigil(day, date); layers.push(ocmLayer(ocm, massKey));
   } else if (celebration === day && day.id === 'holy_thursday' && mass === 'chrism') {
     massKey = 'chrism-mass'; layers.push(ocmLayer(ocm, 'chrism-mass'));
   } else if (celebration === day && isJgabcDay(day)) {

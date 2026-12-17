@@ -63,9 +63,24 @@ test('the evening before a Sunday or solemnity offers its Mass; Christmas Eve of
   assert.equal(day.alternatives.find((a) => a.key === 'eve')?.evening, true);
 });
 
-test('each Christmas Mass has its own readings (Lectionary 13-16)', async () => {
-  const { christmasReadings } = await import('../server/readings.js');
-  assert.equal(christmasReadings('vigil').firstReading.citation, 'Is 62:1-5');
-  assert.equal(christmasReadings('dawn').gospel.citation, 'Lk 2:15-20');
-  assert.equal(christmasReadings('day').gospel.citation, 'Jn 1:1-18 or 1:1-5, 9-14');
+test('each Christmas Mass, each Vigil Mass and a feast on a Sunday have their own readings (his Verbum Lectionary)', async () => {
+  const { properReadings } = await import('../server/readings.js');
+  assert.equal(properReadings('nativity_of_the_lord', 'vigil').firstReading.citation, 'Is 62:1-5');
+  assert.equal(properReadings('nativity_of_the_lord', 'dawn').gospel.citation, 'Lk 2:15-20');
+  assert.equal(properReadings('nativity_of_the_lord', 'day').gospel.citation, 'Jn 1:1-18 or 1:1-5, 9-14');
+  assert.match(properReadings('assumption_of_the_blessed_virgin_mary', 'vigil').firstReading.citation, /^1 Chr 15:3-4/);
+  assert.match(properReadings('assumption_of_the_blessed_virgin_mary').firstReading.citation, /^Rv 11:19a/);
+  assert.match(properReadings('transfiguration_of_the_lord', '', 'Year B').gospel.citation, /^Mk 9:2-10/);
+  assert.equal(properReadings('ordinary_time_20_sunday'), null);
+});
+
+test('the Assumption, John the Baptist and Peter and Paul: the eve offers the Vigil Mass, with its Ordo Cantus Missae chants', async () => {
+  const { eveOf, propersFor } = await import('../server/liturgy-data.js');
+  assert.equal((await eveOf('2027-08-14')).mass, 'vigil');
+  assert.match((await eveOf('2027-08-14')).label, /Vigil Mass \(evening\)$/);
+  const vigil = await propersFor('2027-08-15', 'vigil');
+  assert.equal(vigil.items.find((i) => i.title === 'Introit').incipit, 'Vultum tuum deprecabuntur');
+  assert.equal(vigil.items.find((i) => i.title === 'Communio').incipit, 'Beata viscera');
+  assert.equal((await propersFor('2027-08-15')).items.find((i) => i.title === 'Introit').incipit, 'Signum magnum');
+  assert.equal((await eveOf('2027-06-23')).mass, 'vigil');
 });
