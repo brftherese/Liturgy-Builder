@@ -49,3 +49,23 @@ test('spacing tildes in a score are not words (Christmas Vigil Communio, 2026-12
   assert.equal(gabcText({ gabc: '(c4) RE(dfe)ve(f)lá(fhg)bi(g)tur(f) ~~~~~~~*~~~(;) gló(d)ri(gf)a(f) Dó(gh)mi(g)ni :(f) (:)' }), 'Revelábitur glória Dómini :');
   assert.equal(gabcText({ gabc: '(c4) Al(f)le(g)lú(h)ia.(g) .~~(;) V/.(::) Lau(f)dem(g)' }), 'Allelúia. ℣. Laudem');
 });
+
+test('the evening before a Sunday or solemnity offers its Mass; Christmas Eve offers the Vigil (2026-12-17)', async () => {
+  const { eveOf, celebrationsOn, dayFor } = await import('../server/liturgy-data.js');
+  assert.deepEqual(await eveOf('2026-12-24'), { next: '2026-12-25', mass: 'vigil', rank: 'solemnity', label: 'Nativity of the Lord (Christmas): Vigil Mass (evening)' });
+  assert.equal((await eveOf('2026-12-19')).label, 'Fourth Sunday of Advent (evening)');
+  assert.equal((await eveOf('2027-08-14')).next, '2027-08-15');
+  assert.equal(await eveOf('2026-12-22'), null, 'a weekday before a weekday');
+  assert.equal(await eveOf('2026-12-20'), null, 'a Sunday is not the eve of anything');
+  assert.ok((await celebrationsOn('2026-12-24')).some((c) => c.use === 'eve'));
+  const day = await dayFor('2026-12-24');
+  assert.equal(day.observed.name, 'Advent Weekday: December 24');
+  assert.equal(day.alternatives.find((a) => a.key === 'eve')?.evening, true);
+});
+
+test('each Christmas Mass has its own readings (Lectionary 13-16)', async () => {
+  const { christmasReadings } = await import('../server/readings.js');
+  assert.equal(christmasReadings('vigil').firstReading.citation, 'Is 62:1-5');
+  assert.equal(christmasReadings('dawn').gospel.citation, 'Lk 2:15-20');
+  assert.equal(christmasReadings('day').gospel.citation, 'Jn 1:1-18 or 1:1-5, 9-14');
+});

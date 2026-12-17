@@ -24,6 +24,10 @@ async function calendar(date, locale = 'en') {
   return (await generated[locale].get(year))[date] || [];
 }
 const cleanName = (name) => { const value=String(name).replace(/^The\s+/i, '').replace(/, Patroness of the USA/i, '').trim(); return value ? value[0].toUpperCase()+value.slice(1) : value; };
+// The late-Advent weekdays (Dec 17-24) are named by date alone ("December 24"), which reads like no title at all on a
+// worship aid (2026-12-17, Christina's Dec 24 program): they say what day they are.
+const LATE_ADVENT = /^advent_december_(1[7-9]|2[0-4])$/;
+const dayName = (id, name) => LATE_ADVENT.test(String(id || '')) && /^December \d+$/i.test(String(name || '').trim()) ? `Advent Weekday: ${String(name).trim()}` : name;
 const cycle = (day) => String(day?.cycles?.sundayCycle || '').replace('YEAR_', 'Year ').replace(/^Year ([ABC])$/, 'Year $1');
 const rank = (value) => ({ SOLEMNITY: 'solemnity', SUNDAY: 'sunday', FEAST: 'feast', MEMORIAL: 'memorial', OPTIONAL_MEMORIAL: 'optional memorial' }[value] || 'ferial');
 
@@ -31,11 +35,11 @@ export async function dayFor(date) {
   if (!/^\d{4}-\d\d-\d\d$/.test(date)) throw new Error('date must be YYYY-MM-DD.');
   const lookup=await lookupLiturgicalDay(date); if (!lookup) throw new Error(`romcal has no liturgical day for ${date}.`);
   const en = await calendar(date, 'en');
-  const observedOut={ key: lookup.celebration, name: lookup.titleEnglish, latinName: lookup.titleLatin, rank: rank(lookup.rank), romcalRank: lookup.rank, cycle: cycle(en[0]), season: String(lookup.season || '').toLowerCase() };
+  const observedOut={ key: lookup.celebration, name: dayName(lookup.celebration, lookup.titleEnglish), latinName: lookup.titleLatin, rank: rank(lookup.rank), romcalRank: lookup.rank, cycle: cycle(en[0]), season: String(lookup.season || '').toLowerCase() };
   const rubric=decideGloriaAndCreed(date,{...lookup,gloriaRubric:null,creedRubric:null});
   const risks=describeCelebrationRisks(lookup);
   const massOptions = massOptionsFor(lookup, date);
-  return { date, observed: observedOut, calendar:lookup, rubrics:rubric, risks, massChoiceRequired: massOptions.length > 1, massOptions, alternatives: en.slice(1).map((d) => ({ key: d.id, name: cleanName(d.name), rank: rank(d.rank), optional: d.rank === 'OPTIONAL_MEMORIAL' })) };
+  return { date, observed: observedOut, calendar:lookup, rubrics:rubric, risks, massChoiceRequired: massOptions.length > 1, massOptions, alternatives: [...en.slice(1).map((d) => ({ key: d.id, name: cleanName(d.name), rank: rank(d.rank), optional: d.rank === 'OPTIONAL_MEMORIAL' })), ...((eve) => eve ? [{ key: 'eve', name: eve.label, rank: eve.rank, evening: true }] : [])(await eveOf(date))] };
 }
 
 export async function searchFeasts(query, start = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date())) {
@@ -154,10 +158,24 @@ function parseChoose(value) { const out = {}; for (const bit of String(value || 
 // Every Mass the reader may pick on this date instead of the default: the day's other celebrations (optional
 // memorials), Saturday of the BVM in Ordinary Time, and the Commons that fit the saint.
 async function celebrationsFor(date, f, en) {
-  const out = en.map(d => ({ use: d.id, label: cleanName(d.name), rank: rank(d.rank) }));
+  const out = en.map(d => ({ use: d.id, label: cleanName(dayName(d.id, d.name)), rank: rank(d.rank) }));
+  const eve = await eveOf(date); if (eve) out.push({ use: 'eve', label: eve.label, rank: eve.rank });
   if (f.season === 'ORDINARY' && f.dow === 6 && !en.some(d => ['MEMORIAL', 'FEAST', 'SOLEMNITY'].includes(String(d.rank)))) out.push({ use: 'common-bvm-1', label: 'Saturday Memorial of the Blessed Virgin Mary', rank: 'optional memorial' });
   return out;
 }
+
+const plusDay = (date) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+const HIGH = new Set(['SUNDAY', 'SOLEMNITY']);
+/** The evening before a Sunday or solemnity: its Mass, as a choice for this date (its Vigil Mass where it has one). Null
+ *  when tomorrow is neither, or today is one itself. */
+export async function eveOf(date) {
+  const today = (await calendar(date))[0], next = plusDay(date), tomorrow = (await calendar(next))[0];
+  if (!tomorrow || !HIGH.has(String(tomorrow.rank).toUpperCase()) || HIGH.has(String(today?.rank).toUpperCase())) return null;
+  const vigil = massOptionsFor(tomorrow, next).some((m) => m.mass === 'vigil');
+  return { next, mass: vigil ? 'vigil' : '', rank: rank(tomorrow.rank), label: `${cleanName(dayName(tomorrow.id, tomorrow.name))}${vigil ? ': Vigil Mass' : ''} (evening)` };
+}
+/** The Masses offered on a date (the Chants chooser's list). */
+export async function celebrationsOn(date) { const en = await calendar(date); return celebrationsFor(date, dayFacts(en[0], date), en); }
 
 export async function propersFor(date, mass = '', choose = '', use = '') {
   const en = await calendar(date); const day = en[0]; if (!day) throw new Error(`No calendar day for ${date}.`);
@@ -228,7 +246,7 @@ export async function propersFor(date, mass = '', choose = '', use = '') {
       options: s.options.map(o => ({ id: String(o.id), incipit: o.incipit, source: (o.src === 'jgabc' && !o.alt ? 'Graduale' : (o.ocm ? `OCM ${o.ocm}` : 'OCM')) + (o.note ? ` · ${o.note}` : ''), mass: ocm.masses[o.layer]?.title || o.layer, group: optionGroup(o, massKey) })) });
   }
   const main = layers.find(l => !l.altOnly && !l.only) || layers[0];
-  return { date, key: massKey || main.key, ocm: main.ocm || null, cycle: year, weekdayYear: f.year, celebration: cleanName(celebration.name), use: use || '', celebrations: await celebrationsFor(date, f, en), items };
+  return { date, key: massKey || main.key, ocm: main.ocm || null, cycle: year, weekdayYear: f.year, celebration: cleanName(dayName(celebration.id, celebration.name)), use: use || '', celebrations: await celebrationsFor(date, f, en), items };
 }
 
 // The Masses a reader may choose by name on any day (ritual, for various needs, votive, for the dead, the Commons),

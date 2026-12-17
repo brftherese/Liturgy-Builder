@@ -24,7 +24,7 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
   const [importStatus, setImportStatus] = useState<string>(""); 
   const [isLookingUp, setIsLookingUp] = useState<'date' | 'feast' | null>(null);
   const [activeTab, setActiveTab] = useState<'details' | 'settings'>('details');
-  const [feastOptions, setFeastOptions] = useState<{title: string, date?: string}[]>([]);
+  const [feastOptions, setFeastOptions] = useState<{title: string, date?: string, use?: string}[]>([]);
   const [showFeastModal, setShowFeastModal] = useState(false);
   const [dayInfo, setDayInfo] = useState<any>(null);
   const [massOptions, setMassOptions] = useState<any[]>([]);
@@ -174,7 +174,8 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
             occasionDate.current = metadata.date;
             await generatePropers(metadata.date, feast, suggestedSetting);
         } else {
-            setFeastOptions(result.feasts.map(f => ({ title: f })));
+            // Each choice carries its Mass (a memorial's own, or the next day's in the evening), not only its title.
+            setFeastOptions(result.feasts.map((f: string, i: number) => ({ title: f, use: result.uses?.[i] || '' })));
             setShowFeastModal(true);
         }
       } else {
@@ -213,13 +214,13 @@ export const DetailsPanel: React.FC<DetailsPanelProps> = ({
     }
   };
 
-  const handleSelectFeast = async (feastOption: {title: string, date?: string}) => {
+  const handleSelectFeast = async (feastOption: {title: string, date?: string, use?: string}) => {
     const targetDate = feastOption.date || metadata.date;
     setMetadata(prev => ({ ...prev, occasion: feastOption.title, date: targetDate }));
     occasionDate.current = targetDate;
     setShowFeastModal(false);
     if (targetDate) {
-        await generatePropers(targetDate, feastOption.title);
+        await generatePropers(targetDate, feastOption.title, undefined, '', feastOption.use || '');
     }
   };
 

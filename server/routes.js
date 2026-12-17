@@ -1,5 +1,5 @@
-import { dayFor, propersFor, readTranslations, saveTranslation } from './liturgy-data.js';
-import { massReadings } from './readings.js';
+import { dayFor, propersFor, eveOf, celebrationsOn, readTranslations, saveTranslation } from './liturgy-data.js';
+import { massReadings, christmasReadings } from './readings.js';
 import { ibreviaryFor } from './ibreviary.js';
 import { importPdf } from './pdf.js';
 import { applyEditOperations } from './edit.js';
@@ -12,10 +12,22 @@ import { createHash } from 'node:crypto';
 const latinKey = (latin) => 'latin:' + createHash('sha256').update(String(latin).normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase()).digest('hex').slice(0, 24);
 
 export function routeHandlers({allowAI, ip, generate}) {
-  const propers = async (req,res) => { try { const date=req.query.date, mass=String(req.query.mass||''); const cal=await dayFor(date); if (cal.massChoiceRequired && !mass) return res.json({ date, massChoiceRequired:true, massOptions:cal.massOptions }); const choose=String(req.query.choose||''), use=String(req.query.use||''); const result=await propersFor(date,mass,choose,use); let la,en; try { [la,en]=await Promise.all([ibreviaryFor(date,'la'),ibreviaryFor(date,'en')]); } catch {};
-      let readings; if(la?.firstReading?.commentary||en?.firstReading?.commentary||la?.firstReading?.body||en?.firstReading?.body) readings={source:'iBreviary',latin:la,english:en}; else readings=await massReadings(date);
-      result.readings=readings; result.items=mergeMassOrder(result.items, en || readings, cal.rubrics, req.query.setting || req.query.ordinarySetting || ''); if(/dead|funeral|requiem/i.test(String(req.query.occasion||''))) result.massForTheDead=massForTheDeadOptions(); res.json(result);
-    } catch(e) { try { const result=await propersFor(req.query.date,String(req.query.mass||''),String(req.query.choose||''),String(req.query.use||'')); result.readings=await massReadings(req.query.date); res.json(result); } catch(f) { res.status(400).json({error:f.message}); } } };
+  // The evening before a Sunday or solemnity, its Mass (use=eve): the next day's propers, its Vigil Mass where it has one,
+  // its readings and rubrics, under this date (2026-12-17: Christmas Eve offered only the morning Mass; "not an isolated
+  // case ... even throughout the year": every Saturday evening Mass, the Assumption's Vigil on Aug 14).
+  const propers = async (req,res) => { try { const date=req.query.date, choose=String(req.query.choose||''), asked=String(req.query.use||'');
+      const eve = asked==='eve' ? await eveOf(date) : null; if (asked==='eve' && !eve) throw new Error('The next day is not a Sunday or solemnity, so there is no evening Mass of it.');
+      const day = eve ? eve.next : date, mass = eve ? eve.mass : String(req.query.mass||''), use = eve ? '' : asked;
+      const cal=await dayFor(day); if (cal.massChoiceRequired && !mass) return res.json({ date, massChoiceRequired:true, massOptions:cal.massOptions });
+      const result=await propersFor(day,mass,choose,use); let la,en; const christmas=(/-12-25$/.test(day) && ['vigil','night','dawn','day'].includes(mass)) ? mass : '';
+      // A Christmas Mass has its own readings (Lectionary 13-16).
+      let readings; if (christmas) { en=christmasReadings(christmas); readings={source:'Lectionary for Mass, nos. 13-16',english:en}; }
+      if (!readings) { try { [la,en]=await Promise.all([ibreviaryFor(day,'la'),ibreviaryFor(day,'en')]); } catch {}; }
+      if (readings) {} else if(la?.firstReading?.commentary||en?.firstReading?.commentary||la?.firstReading?.body||en?.firstReading?.body) readings={source:'iBreviary',latin:la,english:en}; else if (eve) { try { readings=await massReadings(day); } catch { readings=null; } } else readings=await massReadings(day);
+      result.readings=readings; result.items=mergeMassOrder(result.items, en || readings, cal.rubrics, req.query.setting || req.query.ordinarySetting || ''); if(/dead|funeral|requiem/i.test(String(req.query.occasion||''))) result.massForTheDead=massForTheDeadOptions();
+      if (eve) Object.assign(result, { date, use:'eve', celebration: eve.label, celebrations: await celebrationsOn(date) });
+      res.json(result);
+    } catch(e) { if (String(req.query.use||'')==='eve') return res.status(400).json({error:e.message}); try { const result=await propersFor(req.query.date,String(req.query.mass||''),String(req.query.choose||''),String(req.query.use||'')); result.readings=await massReadings(req.query.date); res.json(result); } catch(f) { res.status(400).json({error:f.message}); } } };
   // One chant's English, a translation of its own Latin (the owner, 2026-12-06: "we want a translation of the
   // latin - not the approximation that comes from the roman missal"): stored (his edits) → Douay-Rheims on a
   // matching psalm verse → one AI translation, stored and marked unreviewed.

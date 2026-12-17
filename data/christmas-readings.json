@@ -1,0 +1,23 @@
+{
+  "_source": "Lectionary for Mass (USA), nos. 13-16: the same every year. Citations and the one-line summaries the USCCB prints above each reading.",
+  "vigil": {
+    "firstReading": { "citation": "Is 62:1-5", "commentary": "The LORD delights in you." },
+    "secondReading": { "citation": "Acts 13:16-17, 22-25", "commentary": "Paul bears witness to Christ, the son of David." },
+    "gospel": { "citation": "Mt 1:1-25 or 1:18-25", "commentary": "The genealogy of Jesus Christ, the son of David." }
+  },
+  "night": {
+    "firstReading": { "citation": "Is 9:1-6", "commentary": "A son is given us." },
+    "secondReading": { "citation": "Ti 2:11-14", "commentary": "The grace of God has appeared to all." },
+    "gospel": { "citation": "Lk 2:1-14", "commentary": "Today a Savior has been born for you." }
+  },
+  "dawn": {
+    "firstReading": { "citation": "Is 62:11-12", "commentary": "Behold, your Savior comes!" },
+    "secondReading": { "citation": "Ti 3:4-7", "commentary": "Because of his mercy, he saved us." },
+    "gospel": { "citation": "Lk 2:15-20", "commentary": "The shepherds found Mary and Joseph and the infant." }
+  },
+  "day": {
+    "firstReading": { "citation": "Is 52:7-10", "commentary": "All the ends of the earth will behold the salvation of our God." },
+    "secondReading": { "citation": "Heb 1:1-6", "commentary": "God has spoken to us through the Son." },
+    "gospel": { "citation": "Jn 1:1-18 or 1:1-5, 9-14", "commentary": "The Word became flesh and made his dwelling among us." }
+  }
+}
